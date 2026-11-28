@@ -25,4 +25,4 @@ labels: ci
 
 ## Acceptance criteria
 - [ ] Builds pass on the branch
-- [ ] No new warnings in the logg
+- [ ] No new warnings in the log
