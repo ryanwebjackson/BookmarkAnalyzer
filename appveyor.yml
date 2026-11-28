@@ -1,6 +1,10 @@
 version: 1.0.{build}
-before_build:
-- ps: nuget restore
-build:
-  verbosity: minimal
-image: Visual Studio 2017
+image: Ubuntu2404   # or: Visual Studio 2026
+configuration: Release
+
+install:
+  - dotnet --info
+
+build_script:
+  - dotnet restore AccountBookmarkSync.sln
+  - dotnet build AccountBookmarkSync.sln -c Release --no-restore
