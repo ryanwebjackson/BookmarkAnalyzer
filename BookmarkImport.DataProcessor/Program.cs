@@ -1,4 +1,4 @@
-﻿using BookmarksManager;
+using BookmarksManager;
 using System;
 using System.Collections.ObjectModel;
 using DataPersistence;
@@ -19,7 +19,7 @@ namespace BookmarkDataProcessor
             );
             BookmarksManager.BookmarkFolder readerResult = reader.Read(inputStream);
             int recordsLoaded = readerResult.Count;
-            BookmarkStore.SaveBookmarkItemsForUser<IBookmarkItem>(bookmarkItems: readerResult, username: "ryjackson");
+            BookmarkStore.SaveBookmarkItemsForUser(bookmarkItems: readerResult.Cast<IBookmarkItem>(), username: "ryjackson");
 
             Console.WriteLine("End DataProcessor Main.");
 
