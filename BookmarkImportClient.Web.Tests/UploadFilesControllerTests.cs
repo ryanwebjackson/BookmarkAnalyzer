@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -108,5 +109,38 @@ namespace BookmarkImportClient.Web.Tests
 
             Assert.That(attribute.Template, Is.EqualTo("UploadFiles"));
         }
+
+        // ---- Empty uploads ----
+        // Discovery tests. How the bookmark reader handles an empty file is not known yet, so these
+        // accept either outcome (Ok with zero records, or an exception) and write which one happened
+        // to the test output. Once the outcome is known, replace the helper with a strict assertion.
+        private static async Task AssertEmptyUploadIsHandledAsync(params IFormFile[] files)
+        {
+            IActionResult result;
+            try
+            {
+                result = await new UploadFilesController().Post(files.ToList());
+            }
+            catch (Exception ex)
+            {
+                TestContext.Out.WriteLine(
+                    $"Empty upload threw {ex.GetType().FullName}: {ex.Message}");
+                Assert.Pass("Empty upload throws; see the test output for the exception type.");
+                return;
+            }
+
+            var (size, records) = ReadResult(result);
+            TestContext.Out.WriteLine($"Empty upload returned Ok: size={size}, records={records}");
+            Assert.That(size, Is.EqualTo(0));
+            Assert.That(records, Is.EqualTo(0));
+        }
+
+        [Test]
+        public Task Post_NoFilesUploaded_IsHandled() =>
+            AssertEmptyUploadIsHandledAsync();
+
+        [Test]
+        public Task Post_ZeroLengthFile_IsHandled() =>
+            AssertEmptyUploadIsHandledAsync(CreateFormFile("", "empty.html"));
     }
 }
