@@ -15,6 +15,8 @@ Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "DataPersistence", "Bookmark
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataPersistence.Tests", "Bookmarks.DataPersistence.Tests\DataPersistence.Tests.csproj", "{7D3A9C52-1E48-4B6F-A0D7-5C2E8F4B1A93}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkDataProcessor.Tests", "BookmarkImport.DataProcessor.Tests\BookmarkDataProcessor.Tests.csproj", "{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,14 @@ Global
 		{7D3A9C52-1E48-4B6F-A0D7-5C2E8F4B1A93}.Release|Any CPU.Build.0 = Release|Any CPU
 		{7D3A9C52-1E48-4B6F-A0D7-5C2E8F4B1A93}.Release|x86.ActiveCfg = Release|Any CPU
 		{7D3A9C52-1E48-4B6F-A0D7-5C2E8F4B1A93}.Release|x86.Build.0 = Release|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Debug|x86.Build.0 = Debug|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|x86.ActiveCfg = Release|Any CPU
+		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
