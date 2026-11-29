@@ -2,6 +2,8 @@ version: 1.0.{build}
 image: Ubuntu2404
 configuration: Release
 
+skip_branch_with_pr: true
+
 install:
   - dotnet --info
 
