@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataPersistence.Tests", "Bo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkDataProcessor.Tests", "BookmarkImport.DataProcessor.Tests\BookmarkDataProcessor.Tests.csproj", "{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkImportClient.Web.Tests", "BookmarkImportClient.Web.Tests\BookmarkImportClient.Web.Tests.csproj", "{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -65,6 +67,14 @@ Global
 		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|x86.ActiveCfg = Release|Any CPU
 		{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}.Release|x86.Build.0 = Release|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Debug|x86.Build.0 = Debug|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Release|x86.ActiveCfg = Release|Any CPU
+		{E2B5C8A1-93D4-4A7E-B6F0-4C1D7A9E3B58}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
