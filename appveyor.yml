@@ -1,5 +1,5 @@
 version: 1.0.{build}
-image: Ubuntu2404   # or: Visual Studio 2026
+image: Ubuntu2404
 configuration: Release
 
 install:
@@ -8,3 +8,6 @@ install:
 build_script:
   - dotnet restore AccountBookmarkSync.sln
   - dotnet build AccountBookmarkSync.sln -c Release --no-restore
+
+test_script:
+  - dotnet test AccountBookmarkSync.sln -c Release --no-build --logger Appveyor --logger "console;verbosity=detailed"
