@@ -36,3 +36,6 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// Allow tests to access the Program class gor this web service project:
+public partial class Program { }
