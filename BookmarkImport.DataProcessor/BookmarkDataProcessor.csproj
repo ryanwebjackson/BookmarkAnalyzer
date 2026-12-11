@@ -9,6 +9,6 @@
     <PackageReference Include="BookmarksManager" Version="2.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Bookmarks.DataPersistence\DataPersistence.fsproj" />
+    <ProjectReference Include="..\Bookmarks.DataPersistence\DataPersistence.csproj" />
   </ItemGroup>
 </Project>
