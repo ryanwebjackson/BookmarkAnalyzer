@@ -30,12 +30,36 @@ jobs:
       - name: Test
         run: dotnet test AccountBookmarkSync.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
+  uat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Non-blocking for now: a failure shows up in the run but does not stop the deploy.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the web app and the UAT project
+        run: |
+          dotnet build BookmarkImportClient.Web/BookmarkImportClient.Web.csproj --configuration Release
+          dotnet build BookmarkImportClient.Web.UAT --configuration Release
+
+      - name: Install Playwright browser
+        run: pwsh BookmarkImportClient.Web.UAT/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run UAT
+        run: dotnet test BookmarkImportClient.Web.UAT --configuration Release --no-build --logger "console;verbosity=detailed"
+
   deploy:
     needs: build-and-test
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: windows-latest
     concurrency:
-      group: monsterasp-deploy
+      group: deploy
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
@@ -48,7 +72,7 @@ jobs:
       - name: Publish
         run: dotnet publish BookmarkImportClient.Web/BookmarkImportClient.Web.csproj --configuration Release --runtime win-x86 --self-contained false --output ./publish
 
-      - name: Deploy to MonsterASP.NET via Web Deploy
+      - name: Deploy via Web Deploy
         uses: rasmusbuchholdt/simply-web-deploy@2.1.0
         with:
           website-name: ${{ secrets.WEBSITE_NAME }}
