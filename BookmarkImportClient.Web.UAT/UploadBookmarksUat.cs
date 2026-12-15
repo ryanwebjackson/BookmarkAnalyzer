@@ -41,7 +41,7 @@ namespace BookmarkImportClient.Web.UAT
         }
 
         [Test]
-        public async Task UploadingABookmarksFile_ShowsTheRecordCount()
+        public async Task UploadingABookmarksFile_ShowsTheResultWithinTheWebsite()
         {
             await Page.GotoAsync("/");
 
@@ -54,8 +54,12 @@ namespace BookmarkImportClient.Web.UAT
             await Page.ClickAsync("input[type=submit]");
 
             await Expect(Page).ToHaveURLAsync(new Regex("/UploadFiles$"));
-            await Expect(Page.Locator("body"))
-                .ToContainTextAsync(new Regex("\"recordsLoaded\"\\s*:\\s*3"));
+            await Expect(Page).ToHaveTitleAsync("Upload Complete - BookmarkImportClient.Web");
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Upload Complete" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("#upload-file-size"))
+                .ToHaveTextAsync($"{Encoding.UTF8.GetByteCount(BookmarksHtml)} bytes");
+            await Expect(Page.Locator("#records-loaded")).ToHaveTextAsync("3");
+            await Expect(Page.Locator(".navbar-brand")).ToContainTextAsync("BookmarkImportClient.Web");
         }
 
         [Test]

@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -111,7 +110,7 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         [Test]
-        public async Task UploadForm_SubmittingABookmarksFile_ReturnsTheRecordCount()
+        public async Task UploadForm_SubmittingABookmarksFile_ReturnsTheUploadResultPage()
         {
             var html = await GetHomePageHtmlAsync();
             var action = GetAttribute(FindUploadFormTag(html), "action");
@@ -127,9 +126,12 @@ namespace BookmarkImportClient.Web.Tests
             var response = await client.PostAsync(action, content);
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.That(json.RootElement.GetProperty("uploadFileSize").GetInt64(), Is.EqualTo(bytes.Length));
-            Assert.That(json.RootElement.GetProperty("recordsLoaded").GetInt32(), Is.EqualTo(3));
+            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
+            var responseHtml = await response.Content.ReadAsStringAsync();
+            Assert.That(responseHtml, Does.Contain("Upload Complete"));
+            Assert.That(responseHtml, Does.Contain($"id=\"upload-file-size\">{bytes.Length} bytes"));
+            Assert.That(responseHtml, Does.Contain("id=\"records-loaded\">3"));
+            Assert.That(responseHtml, Does.Contain("navbar-brand"));
         }
     }
 }

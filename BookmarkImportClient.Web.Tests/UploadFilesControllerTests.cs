@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
 using FileUploadSample.Controllers;
 using Microsoft.AspNetCore.Http;
@@ -50,11 +49,10 @@ namespace BookmarkImportClient.Web.Tests
 
         private static (long Size, int Records) ReadResult(IActionResult result)
         {
-            Assert.That(result, Is.TypeOf<OkObjectResult>());
-            var json = JsonSerializer.SerializeToElement(((OkObjectResult)result).Value);
-            return (
-                json.GetProperty("uploadFileSize").GetInt64(),
-                json.GetProperty("recordsLoaded").GetInt32());
+            Assert.That(result, Is.TypeOf<ViewResult>());
+            var model = ((ViewResult)result).Model as BookmarkImportClient.Web.Models.UploadResultViewModel;
+            Assert.That(model, Is.Not.Null);
+            return (model.UploadFileSize, model.RecordsLoaded);
         }
 
         private static async Task<(long Size, int Records)> PostAsync(params IFormFile[] files)

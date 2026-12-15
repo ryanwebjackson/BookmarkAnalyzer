@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using BookmarkImportClient.Web.Models;
 
 namespace FileUploadSample.Controllers
 {
@@ -33,7 +34,11 @@ namespace FileUploadSample.Controllers
             //https://github.com/aspnet/AspNetCore.Docs/blob/master/aspnetcore/mvc/models/file-uploads/sample/FileUploadSample/Controllers/UploadFilesController.cs
             var loadedRecords = BookmarkDataProcessor.Main.LoadNetscapeStyleBookmarkFile(filePath);
 
-            return Ok(new { uploadFileSize = size, recordsLoaded = loadedRecords });
+            return View("Result", new UploadResultViewModel
+            {
+                UploadFileSize = size,
+                RecordsLoaded = loadedRecords
+            });
         }
     }
 }
