@@ -1,44 +1,65 @@
 ﻿using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Models;
+using BookmarkImportClient.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using BookmarkImportClient.Web.Models;
+using BookmarksManager;
 
 namespace FileUploadSample.Controllers
 {
     public class UploadFilesController : Controller
     {
+        private readonly NetscapeBookmarkFileLoader _fileLoader;
+        private readonly BookmarkAnalysisService _analysisService;
+        private readonly UploadedBookmarkStore _bookmarkStore;
+
+        public UploadFilesController(
+            NetscapeBookmarkFileLoader fileLoader,
+            BookmarkAnalysisService analysisService,
+            UploadedBookmarkStore bookmarkStore)
+        {
+            _fileLoader = fileLoader;
+            _analysisService = analysisService;
+            _bookmarkStore = bookmarkStore;
+        }
+
         [HttpPost("UploadFiles")]
         public async Task<IActionResult> Post(List<IFormFile> files)
         {
-            long size = files.Sum(f => f.Length);
-
-            // full path to file in temp location
-            var filePath = Path.GetTempFileName();
-
-            foreach (var formFile in files)
+            var uploadedFiles = files?.Where(file => file.Length > 0).ToList() ?? new List<IFormFile>();
+            if (uploadedFiles.Count == 0)
             {
-                if (formFile.Length > 0)
-                {
-                    using (var stream = new FileStream(filePath, FileMode.Create))
-                    {
-                        await formFile.CopyToAsync(stream);
-                    }
-                }
+                return BadRequest("Upload at least one non-empty bookmark file.");
             }
 
-            // process uploaded files
-            // Don't rely on or trust the FileName property without validation.
-            //https://github.com/aspnet/AspNetCore.Docs/blob/master/aspnetcore/mvc/models/file-uploads/sample/FileUploadSample/Controllers/UploadFilesController.cs
-            var loadedRecords = BookmarkDataProcessor.Main.LoadNetscapeStyleBookmarkFile(filePath);
-
-            return View("Result", new UploadResultViewModel
+            long size = uploadedFiles.Sum(f => f.Length);
+            var bookmarkFiles = new List<BookmarkFolder>();
+            foreach (var formFile in uploadedFiles)
             {
-                UploadFileSize = size,
-                RecordsLoaded = loadedRecords
+                await using var stream = formFile.OpenReadStream();
+                bookmarkFiles.Add(_fileLoader.Load(stream));
+            }
+
+            var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            if (string.IsNullOrEmpty(sessionUploadKey))
+            {
+                sessionUploadKey = System.Guid.NewGuid().ToString("N");
+                HttpContext.Session.SetString(UploadedBookmarkStore.SessionKey, sessionUploadKey);
+            }
+
+            _bookmarkStore.Save(sessionUploadKey, new UploadedBookmarkData
+            {
+                FileNames = string.Join(", ", uploadedFiles.Select(file => file.FileName)),
+                FileSize = size,
+                UploadedAtUtc = System.DateTimeOffset.UtcNow,
+                BookmarkFiles = bookmarkFiles,
+                Analysis = _analysisService.Analyze(bookmarkFiles)
             });
+
+            return RedirectToAction("Index", "Analyze");
         }
     }
 }

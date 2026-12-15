@@ -1,6 +1,5 @@
 using BookmarksManager;
 using System;
-using System.Collections.ObjectModel;
 using DataPersistence;
 using System.Linq;
 
@@ -12,12 +11,8 @@ namespace BookmarkDataProcessor
         {
             Console.WriteLine("Start DataProcessor Main");
 
-            var reader = new BookmarksManager.NetscapeBookmarksReader();
-            var inputStream = new System.IO.FileStream(
-                path: path,
-                mode: System.IO.FileMode.Open
-            );
-            BookmarksManager.BookmarkFolder readerResult = reader.Read(inputStream);
+            using var inputStream = new System.IO.FileStream(path, System.IO.FileMode.Open);
+            var readerResult = new NetscapeBookmarkFileLoader().Load(inputStream);
             int recordsLoaded = readerResult.Count;
             BookmarkStore.SaveBookmarkItemsForUser(bookmarkItems: readerResult.Cast<IBookmarkItem>(), username: "ryjackson");
 

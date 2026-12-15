@@ -53,12 +53,15 @@ namespace BookmarkImportClient.Web.UAT
             });
             await Page.ClickAsync("input[type=submit]");
 
-            await Expect(Page).ToHaveURLAsync(new Regex("/UploadFiles$"));
-            await Expect(Page).ToHaveTitleAsync("Upload Complete - BookmarkImportClient.Web");
-            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Upload Complete" })).ToBeVisibleAsync();
-            await Expect(Page.Locator("#upload-file-size"))
+            await Expect(Page).ToHaveURLAsync(new Regex("/Analyze$"));
+            await Expect(Page).ToHaveTitleAsync("Bookmark Analysis - BookmarkImportClient.Web");
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Bookmark Analysis" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("#file-size"))
                 .ToHaveTextAsync($"{Encoding.UTF8.GetByteCount(BookmarksHtml)} bytes");
-            await Expect(Page.Locator("#records-loaded")).ToHaveTextAsync("3");
+            await Expect(Page.Locator("#uploaded-at")).ToBeVisibleAsync();
+            await Expect(Page.Locator("#link-count")).ToHaveTextAsync("3");
+            await Expect(Page.Locator("#earliest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:40Z");
+            await Expect(Page.Locator("#latest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:42Z");
             await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkImportClient.Web" }))
                 .ToBeVisibleAsync();
         }
@@ -70,8 +73,8 @@ namespace BookmarkImportClient.Web.UAT
 
             await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze" }).ClickAsync();
 
-            await Expect(Page.Locator("body"))
-                .ToContainTextAsync("Do the analysis of loaded bookmark data here.");
+            await Expect(Page.Locator("#no-upload"))
+                .ToContainTextAsync("Upload a bookmark export to see its analysis.");
         }
     }
 }

@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using BookmarkDataProcessor;
 using FileUploadSample.Controllers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using NUnit.Framework;
 
 namespace BookmarkImportClient.Web.Tests
@@ -47,19 +50,28 @@ namespace BookmarkImportClient.Web.Tests
             return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "files", fileName);
         }
 
-        private static (long Size, int Records) ReadResult(IActionResult result)
+        private static async Task<(
+            IActionResult Result,
+            BookmarkImportClient.Web.Models.UploadedBookmarkData Data)> PostAsync(params IFormFile[] files)
         {
-            Assert.That(result, Is.TypeOf<ViewResult>());
-            var model = ((ViewResult)result).Model as BookmarkImportClient.Web.Models.UploadResultViewModel;
-            Assert.That(model, Is.Not.Null);
-            return (model.UploadFileSize, model.RecordsLoaded);
-        }
-
-        private static async Task<(long Size, int Records)> PostAsync(params IFormFile[] files)
-        {
-            var controller = new UploadFilesController();
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var session = new TestSession();
+            var controller = new UploadFilesController(
+                new NetscapeBookmarkFileLoader(),
+                new BookmarkAnalysisService(),
+                store)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { Session = session }
+                }
+            };
             var result = await controller.Post(files.ToList());
-            return ReadResult(result);
+            store.TryGet(
+                session.GetString(BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey) ?? string.Empty,
+                out var data);
+            return (result, data);
         }
 
         [Test]
@@ -67,32 +79,24 @@ namespace BookmarkImportClient.Web.Tests
         {
             var file = CreateFormFile(FlatBookmarksHtml, "bookmarks.html");
 
-            var (size, records) = await PostAsync(file);
+            var (result, data) = await PostAsync(file);
 
-            Assert.That(size, Is.EqualTo(file.Length));
-            Assert.That(records, Is.EqualTo(3));
+            Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+            Assert.That(data.FileSize, Is.EqualTo(file.Length));
+            Assert.That(data.Analysis.LinkCount, Is.EqualTo(3));
         }
 
         [Test]
-        public async Task Post_MultipleFiles_ReportsCombinedSizeButOnlyProcessesTheLastFile()
+        public async Task Post_MultipleFiles_ReportsCombinedSizeAndAnalyzesAllLinks()
         {
-            // Characterization test: documents current behavior, which looks like a bug.
-            // The controller writes every upload to the same temp file path, so each file
-            // overwrites the one before it and only the last file is actually processed.
             var flat = CreateFormFile(FlatBookmarksHtml, "flat.html");
             var nested = CreateFormFile(NestedBookmarksHtml, "nested.html");
 
-            var flatOnly = await PostAsync(CreateFormFile(FlatBookmarksHtml, "flat.html"));
-            var nestedOnly = await PostAsync(CreateFormFile(NestedBookmarksHtml, "nested.html"));
-            Assume.That(
-                flatOnly.Records,
-                Is.Not.EqualTo(nestedOnly.Records),
-                "The two sample files must produce different counts for this test to mean anything.");
+            var (result, data) = await PostAsync(flat, nested);
 
-            var both = await PostAsync(flat, nested);
-
-            Assert.That(both.Size, Is.EqualTo(flat.Length + nested.Length));
-            Assert.That(both.Records, Is.EqualTo(nestedOnly.Records));
+            Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+            Assert.That(data.FileSize, Is.EqualTo(flat.Length + nested.Length));
+            Assert.That(data.Analysis.LinkCount, Is.EqualTo(6));
         }
 
         [Test]
@@ -108,37 +112,36 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(attribute.Template, Is.EqualTo("UploadFiles"));
         }
 
-        // ---- Empty uploads ----
-        // Discovery tests. How the bookmark reader handles an empty file is not known yet, so these
-        // accept either outcome (Ok with zero records, or an exception) and write which one happened
-        // to the test output. Once the outcome is known, replace the helper with a strict assertion.
-        private static async Task AssertEmptyUploadIsHandledAsync(params IFormFile[] files)
+        [Test]
+        public async Task Post_NoFilesUploaded_ReturnsBadRequest()
         {
-            IActionResult result;
-            try
-            {
-                result = await new UploadFilesController().Post(files.ToList());
-            }
-            catch (Exception ex)
-            {
-                TestContext.Out.WriteLine(
-                    $"Empty upload threw {ex.GetType().FullName}: {ex.Message}");
-                Assert.Pass("Empty upload throws; see the test output for the exception type.");
-                return;
-            }
+            var (result, _) = await PostAsync();
 
-            var (size, records) = ReadResult(result);
-            TestContext.Out.WriteLine($"Empty upload returned Ok: size={size}, records={records}");
-            Assert.That(size, Is.EqualTo(0));
-            Assert.That(records, Is.EqualTo(0));
+            Assert.That(result, Is.TypeOf<BadRequestObjectResult>());
         }
 
         [Test]
-        public Task Post_NoFilesUploaded_IsHandled() =>
-            AssertEmptyUploadIsHandledAsync();
+        public async Task Post_OnlyEmptyFiles_ReturnsBadRequest()
+        {
+            var (result, _) = await PostAsync(CreateFormFile(string.Empty, "empty.html"));
 
-        [Test]
-        public Task Post_ZeroLengthFile_IsHandled() =>
-            AssertEmptyUploadIsHandledAsync(CreateFormFile("", "empty.html"));
+            Assert.That(result, Is.TypeOf<BadRequestObjectResult>());
+        }
+
+        private sealed class TestSession : ISession
+        {
+            private readonly Dictionary<string, byte[]> _values = new();
+
+            public string Id { get; } = "test-session";
+            public bool IsAvailable => true;
+            public IEnumerable<string> Keys => _values.Keys;
+
+            public void Clear() => _values.Clear();
+            public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+            public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+            public void Remove(string key) => _values.Remove(key);
+            public void Set(string key, byte[] value) => _values[key] = value;
+            public bool TryGetValue(string key, out byte[] value) => _values.TryGetValue(key, out value);
+        }
     }
 }
