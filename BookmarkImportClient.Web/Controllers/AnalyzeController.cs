@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
@@ -7,18 +8,24 @@ namespace FileUploadSample.Controllers
 {
     public class AnalyzeController : Controller
     {
-        private readonly UploadedBookmarkStore _bookmarkStore;
+        private readonly IUploadedBookmarkStore _bookmarkStore;
 
-        public AnalyzeController(UploadedBookmarkStore bookmarkStore)
+        public AnalyzeController(IUploadedBookmarkStore bookmarkStore)
         {
             _bookmarkStore = bookmarkStore;
         }
 
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
             var uploadKey = HttpContext.Session.GetString(
                 UploadedBookmarkStore.SessionKey);
-            if (string.IsNullOrEmpty(uploadKey) || !_bookmarkStore.TryGet(uploadKey, out var upload))
+            if (string.IsNullOrEmpty(uploadKey))
+            {
+                return View(new AnalyzeViewModel());
+            }
+
+            var upload = await _bookmarkStore.GetAsync(uploadKey, HttpContext.RequestAborted);
+            if (upload == null)
             {
                 return View(new AnalyzeViewModel());
             }

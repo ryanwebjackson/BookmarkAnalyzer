@@ -6,6 +6,19 @@ The goal of this project is to pull in browser bookmark data, analyze it various
 
 The vision is to use bookmarks more effectively, and glean insights from my own web use.
 
+## Bookmark upload storage
+
+The web app uses the in-memory upload store by default. To store uploads in SQL Server, set `BookmarkStore:Provider` to `SqlServer` and configure the `ConnectionStrings:BookmarkStore` connection string outside source control. For example, with ASP.NET Core environment variables:
+
+```text
+BookmarkStore__Provider=SqlServer
+ConnectionStrings__BookmarkStore=Server=tcp:<host>,<port>;Database=<database>;User ID=<user>;Password=<password>;Encrypt=True;TrustServerCertificate=False;
+```
+
+In GitHub Actions, set the provider with the repository variable `BOOKMARK_STORE_PROVIDER=SqlServer` and add the connection string as the `BOOKMARK_STORE_CONNECTION_STRING` repository secret. Leaving the provider variable unset selects `InMemory`; the deployment workflow does not add a connection string in that mode.
+
+Before enabling SQL Server storage, run `Bookmarks.DataPersistence/Scripts/CreateBookmarkUploadData.sql` against the target database. The application does not create or migrate database objects automatically. Grant the application's database user only the required `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions on `dbo.BookmarkUploadData`; create the table using an administrator account. SQL-backed upload data becomes unavailable after 30 minutes, matching the in-memory store's lifetime, and expired rows are purged during subsequent reads or writes.
+
 ## Cookies and consent
 
 The web app uses cookies only for consent, session state, and the upload form's antiforgery token. It does not configure analytics, advertising, or tracking cookies.
@@ -13,7 +26,7 @@ The web app uses cookies only for consent, session state, and the upload form's 
 | Cookie | When it is used | Purpose and lifetime |
 | --- | --- | --- |
 | `.AspNet.Consent` | Set when a visitor selects **Accept** in the cookie notice. | Records consent so the app can allow non-essential cookies. The consent cookie lasts about one year. It is written by browser JavaScript, so it is not `HttpOnly`. |
-| `.AspNetCore.Session` | Set when a visitor who has consented uploads a bookmark file. | Associates the browser with its latest in-memory analysis. It is non-essential and is not set before consent. It is `HttpOnly`, has `SameSite=Lax`, and is a session cookie (no persistent browser expiry). The server-side session expires after 20 minutes of inactivity by default; analysis data is cached for up to 30 minutes. |
+| `.AspNetCore.Session` | Set when a visitor who has consented uploads a bookmark file. | Associates the browser with its latest analysis. It is non-essential and is not set before consent. It is `HttpOnly`, has `SameSite=Lax`, and is a session cookie (no persistent browser expiry). The server-side session expires after 20 minutes of inactivity by default; upload data expires after 30 minutes in the configured store. |
 | `.AspNetCore.Antiforgery.*` | Set when the upload form is rendered. | ASP.NET Core's antiforgery cookie, paired with a hidden token in the form. It is `HttpOnly` and `SameSite=Strict`. The upload action validates the cookie and form token on every POST; missing or invalid tokens are rejected before processing. |
 
 ### SameSite policy
