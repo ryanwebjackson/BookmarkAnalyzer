@@ -48,6 +48,10 @@ namespace BookmarkImportClient.Web.UAT
             await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
             await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
             await Expect(Page.Locator("#cookieConsent")).ToBeHiddenAsync();
+            Assert.That(
+                await Page.EvaluateAsync<bool>("() => document.cookie.includes('.AspNet.Consent=yes')"),
+                Is.True,
+                "The consent cookie should be stored before the upload.");
 
             await Page.SetInputFilesAsync("input[type=file]", new FilePayload
             {

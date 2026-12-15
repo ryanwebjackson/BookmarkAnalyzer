@@ -117,6 +117,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(html, Does.Contain("Accept the temporary session cookie"));
             Assert.That(html, Does.Contain("Privacy details"));
             Assert.That(html, Does.Contain("aria-label=\"Accept the session cookie\""));
+            Assert.That(html, Does.Contain("samesite=lax"));
         }
 
         private static MultipartFormDataContent CreateBookmarkUpload()
