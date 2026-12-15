@@ -1,4 +1,4 @@
-[![Build status](https://ci.appveyor.com/api/projects/status/83jil1tyfnsb708r?svg=true)](https://ci.appveyor.com/project/ryanwebjackson/bookmarkanalyzer)
+![Build status](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/workflows/deploy.yml/badge.svg)
 
 # BookmarkAnalyzer
 
