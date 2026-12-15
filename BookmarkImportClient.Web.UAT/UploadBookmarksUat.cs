@@ -1,0 +1,72 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Microsoft.Playwright;
+using Microsoft.Playwright.NUnit;
+using NUnit.Framework;
+
+namespace BookmarkImportClient.Web.UAT
+{
+    [TestFixture]
+    [Category("UAT")]
+    public class UploadBookmarksUat : PageTest
+    {
+        private const string BookmarksHtml = """
+            <!DOCTYPE NETSCAPE-Bookmark-file-1>
+            <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+            <TITLE>Bookmarks</TITLE>
+            <H1>Bookmarks</H1>
+            <DL><p>
+                <DT><A HREF="https://example.com/one" ADD_DATE="1600000000">Example One</A>
+                <DT><A HREF="https://example.com/two" ADD_DATE="1600000001">Example Two</A>
+                <DT><A HREF="https://example.com/three" ADD_DATE="1600000002">Example Three</A>
+            </DL><p>
+            """;
+
+        public override BrowserNewContextOptions ContextOptions() =>
+            new BrowserNewContextOptions
+            {
+                BaseURL = AppFixture.BaseUrl,
+                IgnoreHTTPSErrors = true
+            };
+
+        [Test]
+        public async Task HomePage_ShowsTheUploadForm()
+        {
+            await Page.GotoAsync("/");
+
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Upload Files" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("input[type=file]")).ToBeVisibleAsync();
+            await Expect(Page.Locator("input[type=submit]")).ToBeVisibleAsync();
+        }
+
+        [Test]
+        public async Task UploadingABookmarksFile_ShowsTheRecordCount()
+        {
+            await Page.GotoAsync("/");
+
+            await Page.SetInputFilesAsync("input[type=file]", new FilePayload
+            {
+                Name = "bookmarks.html",
+                MimeType = "text/html",
+                Buffer = Encoding.UTF8.GetBytes(BookmarksHtml)
+            });
+            await Page.ClickAsync("input[type=submit]");
+
+            await Expect(Page).ToHaveURLAsync(new Regex("/UploadFiles$"));
+            await Expect(Page.Locator("body"))
+                .ToContainTextAsync(new Regex("\"recordsLoaded\"\\s*:\\s*3"));
+        }
+
+        [Test]
+        public async Task AnalyzeLink_OpensTheAnalyzePage()
+        {
+            await Page.GotoAsync("/");
+
+            await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze" }).ClickAsync();
+
+            await Expect(Page.Locator("body"))
+                .ToContainTextAsync("Do the analysis of loaded bookmark data here.");
+        }
+    }
+}

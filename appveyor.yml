@@ -10,6 +10,9 @@ install:
 build_script:
   - dotnet restore AccountBookmarkSync.sln
   - dotnet build AccountBookmarkSync.sln -c Release --no-restore
+  - dotnet build BookmarkImportClient.Web.UAT -c Release
+  - pwsh BookmarkImportClient.Web.UAT/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
 test_script:
   - dotnet test AccountBookmarkSync.sln -c Release --no-build --logger Appveyor --logger "console;verbosity=detailed"
+  - dotnet test BookmarkImportClient.Web.UAT -c Release --no-build --logger Appveyor --logger "console;verbosity=detailed"

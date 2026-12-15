@@ -11,8 +11,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkImportClient.Web", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkDataProcessor", "BookmarkImport.DataProcessor\BookmarkDataProcessor.csproj", "{8B2FDA87-2248-466A-A496-E10AB30B4920}"
 EndProject
-Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "DataPersistence", "Bookmarks.DataPersistence\DataPersistence.fsproj", "{48E5EA56-5CB0-4D4B-A5DE-7CBB7D0F9224}"
-EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataPersistence", "Bookmarks.DataPersistence\DataPersistence.csproj", "{48E5EA56-5CB0-4D4B-A5DE-7CBB7D0F9224}"
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataPersistence.Tests", "Bookmarks.DataPersistence.Tests\DataPersistence.Tests.csproj", "{7D3A9C52-1E48-4B6F-A0D7-5C2E8F4B1A93}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookmarkDataProcessor.Tests", "BookmarkImport.DataProcessor.Tests\BookmarkDataProcessor.Tests.csproj", "{A4E1B7D3-6C20-4F95-8B3A-1D9E5F7C2A64}"
