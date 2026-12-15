@@ -73,7 +73,7 @@ jobs:
         run: dotnet publish BookmarkImportClient.Web/BookmarkImportClient.Web.csproj --configuration Release --runtime win-x86 --self-contained false --output ./publish
 
       - name: Deploy via Web Deploy
-        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        uses: rasmusbuchholdt/simply-web-deploy@2.2.0
         with:
           website-name: ${{ secrets.WEBSITE_NAME }}
           server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}

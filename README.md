@@ -21,3 +21,13 @@ The web app uses cookies only for consent, session state, and the upload form's 
 The app applies `SameSite=Lax` as its minimum cookie policy. This replaced `SameSite=None` because the consent banner is also tested over plain HTTP: browsers reject `SameSite=None` cookies unless they also have the `Secure` attribute, and the consent cookie is created in JavaScript. `Lax` allows the consent and session cookies to work for this app's first-party page requests without requiring a cross-site cookie.
 
 `Lax` is a tradeoff, not a complete CSRF defense. Browsers generally withhold these cookies on cross-site subresource requests and cross-site POSTs, but may send them on top-level cross-site safe navigations. `SameSite=Strict` would restrict cross-site sending further but can disrupt legitimate navigation from external sites; `SameSite=None` permits cross-site use and requires `Secure` over HTTPS. SameSite settings do not replace explicit antiforgery validation on state-changing endpoints.
+
+## Dependency rationale and tradeoffs
+
+### IIS deployment action
+
+The deployment workflow uses [`rasmusbuchholdt/simply-web-deploy`](https://github.com/rasmusbuchholdt/simply-web-deploy) to publish the web app to IIS through Microsoft Web Deploy. It is a small composite action that wraps `msdeploy` and manages stopping and starting the IIS application pool, avoiding a custom deployment implementation in this repository.
+
+The tradeoff is that a third-party action runs with access to the deployment credentials. The action is small and its scripts are inspectable, but its release tag is not an immutable reference. Pin third-party actions to a reviewed full commit SHA where practical, and keep the deployment job restricted to trusted pushes and least-privilege credentials.
+
+The action's deployment script passes `-allowUntrusted`, which disables certificate validation for the Web Deploy connection. Prefer a valid, trusted server certificate and avoid this option where possible. Also, the action starts the application pool in a later step; if deployment fails, that step may be skipped and the pool may remain stopped. A repository-owned deployment script would reduce reliance on third-party action code and could guarantee pool cleanup, but would add maintenance responsibility. See the [deployment workflow](.github/workflows/deploy.yml) and the action's [deployment script](https://github.com/rasmusbuchholdt/simply-web-deploy/blob/2.1.0/Scripts/Deploy-ApplicationPackage.ps1).
