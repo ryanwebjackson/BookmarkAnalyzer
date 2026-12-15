@@ -17,7 +17,7 @@ builder.Services.AddDistributedMemoryCache();
 builder.Services.AddMemoryCache();
 builder.Services.AddSession(options =>
 {
-    options.Cookie.IsEssential = true;
+    options.Cookie.IsEssential = false;
 });
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();

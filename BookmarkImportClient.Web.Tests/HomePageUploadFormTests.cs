@@ -110,23 +110,55 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         [Test]
-        public async Task UploadForm_SubmittingABookmarksFile_RedirectsToAnalysis()
+        public async Task HomePage_CookieNoticeExplainsSessionCookieAndConsent()
         {
-            using var client = CreateClient();
-            var homePage = await client.GetAsync("/");
-            Assert.That(homePage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var html = await homePage.Content.ReadAsStringAsync();
-            var action = GetAttribute(FindUploadFormTag(html), "action");
-            Assert.That(action, Is.Not.Null.And.Not.Empty);
+            var html = await GetHomePageHtmlAsync();
 
+            Assert.That(html, Does.Contain("Accept the temporary session cookie"));
+            Assert.That(html, Does.Contain("Privacy details"));
+            Assert.That(html, Does.Contain("aria-label=\"Accept the session cookie\""));
+        }
+
+        private static MultipartFormDataContent CreateBookmarkUpload()
+        {
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
-            using var content = new MultipartFormDataContent();
+            var content = new MultipartFormDataContent();
             var file = new ByteArrayContent(bytes);
             file.Headers.ContentType = new MediaTypeHeaderValue("text/html");
             content.Add(file, "files", "bookmarks.html");
+            return content;
+        }
 
-            var response = await client.PostAsync(action, content);
+        [Test]
+        public async Task UploadForm_WithoutConsentShowsConsentRequiredPage()
+        {
+            using var client = CreateClient();
+            var response = await client.PostAsync("/UploadFiles", CreateBookmarkUpload());
 
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var responseHtml = await response.Content.ReadAsStringAsync();
+            Assert.That(responseHtml, Does.Contain("id=\"consent-required\""));
+            Assert.That(
+                response.Headers.TryGetValues("Set-Cookie", out var cookies)
+                    ? string.Join("; ", cookies)
+                    : string.Empty,
+                Does.Not.Contain("Session"));
+        }
+
+        [Test]
+        public async Task UploadForm_WithConsent_RedirectsToAnalysis()
+        {
+            using var client = CreateClient();
+            var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
+            Assert.That(consentCookie.Success, Is.True, "Cookie consent notice should provide its consent cookie.");
+            var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
+            client.DefaultRequestHeaders.Add("Cookie", cookieValue);
+
+            using var content = CreateBookmarkUpload();
+            var response = await client.PostAsync("/UploadFiles", content);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
 

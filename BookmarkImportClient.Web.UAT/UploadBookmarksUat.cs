@@ -44,6 +44,10 @@ namespace BookmarkImportClient.Web.UAT
         public async Task UploadingABookmarksFile_ShowsTheResultWithinTheWebsite()
         {
             await Page.GotoAsync("/");
+            await Expect(Page.Locator("#cookieConsent")).ToBeVisibleAsync();
+            await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
+            await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
+            await Expect(Page.Locator("#cookieConsent")).ToBeHiddenAsync();
 
             await Page.SetInputFilesAsync("input[type=file]", new FilePayload
             {
@@ -64,6 +68,24 @@ namespace BookmarkImportClient.Web.UAT
             await Expect(Page.Locator("#latest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:42Z");
             await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkImportClient.Web" }))
                 .ToBeVisibleAsync();
+        }
+
+        [Test]
+        public async Task UploadingWithoutConsentExplainsThatConsentIsRequired()
+        {
+            await Page.GotoAsync("/");
+            await Page.SetInputFilesAsync("input[type=file]", new FilePayload
+            {
+                Name = "bookmarks.html",
+                MimeType = "text/html",
+                Buffer = Encoding.UTF8.GetBytes(BookmarksHtml)
+            });
+            await Page.ClickAsync("input[type=submit]");
+
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Consent Required" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("#consent-required"))
+                .ToContainTextAsync("Accept the session cookie");
+            await Expect(Page.Locator("#cookieConsent")).ToBeVisibleAsync();
         }
 
         [Test]

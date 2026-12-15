@@ -5,6 +5,7 @@ using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using BookmarksManager;
 
@@ -29,6 +30,12 @@ namespace FileUploadSample.Controllers
         [HttpPost("UploadFiles")]
         public async Task<IActionResult> Post(List<IFormFile> files)
         {
+            var consentFeature = HttpContext.Features.Get<ITrackingConsentFeature>();
+            if (consentFeature is { CanTrack: false })
+            {
+                return View("ConsentRequired");
+            }
+
             var uploadedFiles = files?.Where(file => file.Length > 0).ToList() ?? new List<IFormFile>();
             if (uploadedFiles.Count == 0)
             {
