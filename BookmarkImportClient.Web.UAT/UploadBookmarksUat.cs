@@ -41,9 +41,17 @@ namespace BookmarkImportClient.Web.UAT
         }
 
         [Test]
-        public async Task UploadingABookmarksFile_ShowsTheRecordCount()
+        public async Task UploadingABookmarksFile_ShowsTheResultWithinTheWebsite()
         {
             await Page.GotoAsync("/");
+            await Expect(Page.Locator("#cookieConsent")).ToBeVisibleAsync();
+            await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
+            await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
+            await Expect(Page.Locator("#cookieConsent")).ToBeHiddenAsync();
+            Assert.That(
+                await Page.EvaluateAsync<bool>("() => document.cookie.includes('.AspNet.Consent=yes')"),
+                Is.True,
+                "The consent cookie should be stored before the upload.");
 
             await Page.SetInputFilesAsync("input[type=file]", new FilePayload
             {
@@ -53,9 +61,35 @@ namespace BookmarkImportClient.Web.UAT
             });
             await Page.ClickAsync("input[type=submit]");
 
-            await Expect(Page).ToHaveURLAsync(new Regex("/UploadFiles$"));
-            await Expect(Page.Locator("body"))
-                .ToContainTextAsync(new Regex("\"recordsLoaded\"\\s*:\\s*3"));
+            await Expect(Page).ToHaveURLAsync(new Regex("/Analyze$"));
+            await Expect(Page).ToHaveTitleAsync("Bookmark Analysis - BookmarkImportClient.Web");
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Bookmark Analysis" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("#file-size"))
+                .ToHaveTextAsync($"{Encoding.UTF8.GetByteCount(BookmarksHtml)} bytes");
+            await Expect(Page.Locator("#uploaded-at")).ToBeVisibleAsync();
+            await Expect(Page.Locator("#link-count")).ToHaveTextAsync("3");
+            await Expect(Page.Locator("#earliest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:40Z");
+            await Expect(Page.Locator("#latest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:42Z");
+            await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkImportClient.Web" }))
+                .ToBeVisibleAsync();
+        }
+
+        [Test]
+        public async Task UploadingWithoutConsentExplainsThatConsentIsRequired()
+        {
+            await Page.GotoAsync("/");
+            await Page.SetInputFilesAsync("input[type=file]", new FilePayload
+            {
+                Name = "bookmarks.html",
+                MimeType = "text/html",
+                Buffer = Encoding.UTF8.GetBytes(BookmarksHtml)
+            });
+            await Page.ClickAsync("input[type=submit]");
+
+            await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Consent Required" })).ToBeVisibleAsync();
+            await Expect(Page.Locator("#consent-required"))
+                .ToContainTextAsync("Accept the session cookie");
+            await Expect(Page.Locator("#cookieConsent")).ToBeVisibleAsync();
         }
 
         [Test]
@@ -65,8 +99,8 @@ namespace BookmarkImportClient.Web.UAT
 
             await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze" }).ClickAsync();
 
-            await Expect(Page.Locator("body"))
-                .ToContainTextAsync("Do the analysis of loaded bookmark data here.");
+            await Expect(Page.Locator("#no-upload"))
+                .ToContainTextAsync("Upload a bookmark export to see its analysis.");
         }
     }
 }

@@ -1,9 +1,9 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -72,6 +72,25 @@ namespace BookmarkImportClient.Web.Tests
             return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value) : null;
         }
 
+        private static string GetAntiforgeryToken(string html)
+        {
+            var input = Regex.Match(
+                html,
+                "<input\\b[^>]*name=\"__RequestVerificationToken\"[^>]*>",
+                RegexOptions.IgnoreCase);
+            Assert.That(input.Success, Is.True, "The upload form should contain an antiforgery token.");
+            return GetAttribute(input.Value, "value");
+        }
+
+        private static string GetAntiforgeryCookie(HttpResponseMessage response)
+        {
+            Assert.That(response.Headers.TryGetValues("Set-Cookie", out var cookies), Is.True);
+            var cookie = cookies.FirstOrDefault(value =>
+                value.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+            Assert.That(cookie, Is.Not.Null, "The home page should set the antiforgery cookie.");
+            return cookie.Split(';')[0];
+        }
+
         [Test]
         public async Task HomePage_UploadForm_PostsToTheUploadFilesEndpoint()
         {
@@ -111,25 +130,104 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         [Test]
-        public async Task UploadForm_SubmittingABookmarksFile_ReturnsTheRecordCount()
+        public async Task HomePage_CookieNoticeExplainsSessionCookieAndConsent()
         {
             var html = await GetHomePageHtmlAsync();
-            var action = GetAttribute(FindUploadFormTag(html), "action");
-            Assert.That(action, Is.Not.Null.And.Not.Empty);
 
+            Assert.That(html, Does.Contain("Accept the temporary session cookie"));
+            Assert.That(html, Does.Contain("Privacy details"));
+            Assert.That(html, Does.Contain("aria-label=\"Accept the session cookie\""));
+            Assert.That(html, Does.Contain("samesite=lax"));
+        }
+
+        private static MultipartFormDataContent CreateBookmarkUpload()
+        {
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
-            using var content = new MultipartFormDataContent();
+            var content = new MultipartFormDataContent();
             var file = new ByteArrayContent(bytes);
             file.Headers.ContentType = new MediaTypeHeaderValue("text/html");
             content.Add(file, "files", "bookmarks.html");
+            return content;
+        }
 
+        [Test]
+        public async Task UploadForm_WithoutConsentShowsConsentRequiredPage()
+        {
             using var client = CreateClient();
-            var response = await client.PostAsync(action, content);
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            client.DefaultRequestHeaders.Add("Cookie", GetAntiforgeryCookie(homePage));
+
+            using var content = CreateBookmarkUpload();
+            content.Add(new StringContent(GetAntiforgeryToken(homeHtml)), "__RequestVerificationToken");
+            var response = await client.PostAsync("/UploadFiles", content);
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.That(json.RootElement.GetProperty("uploadFileSize").GetInt64(), Is.EqualTo(bytes.Length));
-            Assert.That(json.RootElement.GetProperty("recordsLoaded").GetInt32(), Is.EqualTo(3));
+            var responseHtml = await response.Content.ReadAsStringAsync();
+            Assert.That(responseHtml, Does.Contain("id=\"consent-required\""));
+            Assert.That(
+                response.Headers.TryGetValues("Set-Cookie", out var cookies)
+                    ? string.Join("; ", cookies)
+                    : string.Empty,
+                Does.Not.Contain("Session"));
+        }
+
+        [Test]
+        public async Task UploadForm_WithoutAntiforgeryTokenIsRejected()
+        {
+            using var client = CreateClient();
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
+            Assert.That(consentCookie.Success, Is.True);
+            var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
+            client.DefaultRequestHeaders.Add(
+                "Cookie",
+                $"{GetAntiforgeryCookie(homePage)}; {cookieValue}");
+
+            using var content = CreateBookmarkUpload();
+            var response = await client.PostAsync("/UploadFiles", content);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        [Test]
+        public async Task UploadForm_WithConsent_RedirectsToAnalysis()
+        {
+            using var client = CreateClient();
+            var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
+            Assert.That(consentCookie.Success, Is.True, "Cookie consent notice should provide its consent cookie.");
+            var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
+            var antiforgeryCookie = GetAntiforgeryCookie(homePage);
+            var antiforgeryToken = GetAntiforgeryToken(homeHtml);
+            client.DefaultRequestHeaders.Add("Cookie", $"{antiforgeryCookie}; {cookieValue}");
+
+            using var content = CreateBookmarkUpload();
+            content.Add(new StringContent(antiforgeryToken), "__RequestVerificationToken");
+            var response = await client.PostAsync("/UploadFiles", content);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
+
+            var sessionCookie = response.Headers.GetValues("Set-Cookie")
+                .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
+                .Split(';')[0];
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add(
+                "Cookie",
+                $"{antiforgeryCookie}; {cookieValue}; {sessionCookie}");
+            var analysisPage = await client.GetAsync(response.Headers.Location);
+            Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
+            var analysisHtml = await analysisPage.Content.ReadAsStringAsync();
+            Assert.That(analysisHtml, Does.Contain("id=\"file-names\">bookmarks.html"));
+            Assert.That(analysisHtml, Does.Contain($"id=\"file-size\">{bytes.Length} bytes"));
+            Assert.That(analysisHtml, Does.Contain("id=\"uploaded-at\">"));
+            Assert.That(analysisHtml, Does.Contain("id=\"link-count\">3"));
+            Assert.That(analysisHtml, Does.Contain("id=\"earliest-bookmark-date\">2020-09-13 12:26:40Z"));
+            Assert.That(analysisHtml, Does.Contain("id=\"latest-bookmark-date\">2020-09-13 12:26:42Z"));
         }
     }
 }
