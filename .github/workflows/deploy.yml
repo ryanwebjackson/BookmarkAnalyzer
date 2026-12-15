@@ -1,8 +1,8 @@
-name: Build, test and deploy to MonsterASP.NET
+name: Build, test and deploy
 
 on:
   push:
-    branches: [master]
+    branches: [master, 12-ci-add-deployment-automation]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
 
   deploy:
     needs: build-and-test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/12-ci-add-deployment-automation')
     runs-on: windows-latest
     concurrency:
       group: monsterasp-deploy
