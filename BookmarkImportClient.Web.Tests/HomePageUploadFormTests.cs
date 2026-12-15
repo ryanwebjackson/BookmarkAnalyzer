@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -71,6 +72,25 @@ namespace BookmarkImportClient.Web.Tests
             return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value) : null;
         }
 
+        private static string GetAntiforgeryToken(string html)
+        {
+            var input = Regex.Match(
+                html,
+                "<input\\b[^>]*name=\"__RequestVerificationToken\"[^>]*>",
+                RegexOptions.IgnoreCase);
+            Assert.That(input.Success, Is.True, "The upload form should contain an antiforgery token.");
+            return GetAttribute(input.Value, "value");
+        }
+
+        private static string GetAntiforgeryCookie(HttpResponseMessage response)
+        {
+            Assert.That(response.Headers.TryGetValues("Set-Cookie", out var cookies), Is.True);
+            var cookie = cookies.FirstOrDefault(value =>
+                value.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+            Assert.That(cookie, Is.Not.Null, "The home page should set the antiforgery cookie.");
+            return cookie.Split(';')[0];
+        }
+
         [Test]
         public async Task HomePage_UploadForm_PostsToTheUploadFilesEndpoint()
         {
@@ -134,7 +154,13 @@ namespace BookmarkImportClient.Web.Tests
         public async Task UploadForm_WithoutConsentShowsConsentRequiredPage()
         {
             using var client = CreateClient();
-            var response = await client.PostAsync("/UploadFiles", CreateBookmarkUpload());
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            client.DefaultRequestHeaders.Add("Cookie", GetAntiforgeryCookie(homePage));
+
+            using var content = CreateBookmarkUpload();
+            content.Add(new StringContent(GetAntiforgeryToken(homeHtml)), "__RequestVerificationToken");
+            var response = await client.PostAsync("/UploadFiles", content);
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var responseHtml = await response.Content.ReadAsStringAsync();
@@ -147,6 +173,25 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         [Test]
+        public async Task UploadForm_WithoutAntiforgeryTokenIsRejected()
+        {
+            using var client = CreateClient();
+            var homePage = await client.GetAsync("/");
+            var homeHtml = await homePage.Content.ReadAsStringAsync();
+            var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
+            Assert.That(consentCookie.Success, Is.True);
+            var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
+            client.DefaultRequestHeaders.Add(
+                "Cookie",
+                $"{GetAntiforgeryCookie(homePage)}; {cookieValue}");
+
+            using var content = CreateBookmarkUpload();
+            var response = await client.PostAsync("/UploadFiles", content);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        [Test]
         public async Task UploadForm_WithConsent_RedirectsToAnalysis()
         {
             using var client = CreateClient();
@@ -156,13 +201,23 @@ namespace BookmarkImportClient.Web.Tests
             var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
             Assert.That(consentCookie.Success, Is.True, "Cookie consent notice should provide its consent cookie.");
             var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
-            client.DefaultRequestHeaders.Add("Cookie", cookieValue);
+            var antiforgeryCookie = GetAntiforgeryCookie(homePage);
+            var antiforgeryToken = GetAntiforgeryToken(homeHtml);
+            client.DefaultRequestHeaders.Add("Cookie", $"{antiforgeryCookie}; {cookieValue}");
 
             using var content = CreateBookmarkUpload();
+            content.Add(new StringContent(antiforgeryToken), "__RequestVerificationToken");
             var response = await client.PostAsync("/UploadFiles", content);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
 
+            var sessionCookie = response.Headers.GetValues("Set-Cookie")
+                .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
+                .Split(';')[0];
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add(
+                "Cookie",
+                $"{antiforgeryCookie}; {cookieValue}; {sessionCookie}");
             var analysisPage = await client.GetAsync(response.Headers.Location);
             Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));

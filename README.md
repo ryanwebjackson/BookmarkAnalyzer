@@ -14,7 +14,7 @@ The web app uses cookies only for consent, session state, and the upload form's 
 | --- | --- | --- |
 | `.AspNet.Consent` | Set when a visitor selects **Accept** in the cookie notice. | Records consent so the app can allow non-essential cookies. The consent cookie lasts about one year. It is written by browser JavaScript, so it is not `HttpOnly`. |
 | `.AspNetCore.Session` | Set when a visitor who has consented uploads a bookmark file. | Associates the browser with its latest in-memory analysis. It is non-essential and is not set before consent. It is `HttpOnly`, has `SameSite=Lax`, and is a session cookie (no persistent browser expiry). The server-side session expires after 20 minutes of inactivity by default; analysis data is cached for up to 30 minutes. |
-| `.AspNetCore.Antiforgery.*` | Set when the upload form is rendered. | ASP.NET Core's antiforgery cookie, paired with a hidden token in the form. It is `HttpOnly` and `SameSite=Strict`. The upload action does not currently have antiforgery validation enabled, so issuing this cookie and token alone does not validate POST requests. |
+| `.AspNetCore.Antiforgery.*` | Set when the upload form is rendered. | ASP.NET Core's antiforgery cookie, paired with a hidden token in the form. It is `HttpOnly` and `SameSite=Strict`. The upload action validates the cookie and form token on every POST; missing or invalid tokens are rejected before processing. |
 
 ### SameSite policy
 

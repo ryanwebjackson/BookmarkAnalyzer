@@ -28,6 +28,7 @@ namespace FileUploadSample.Controllers
         }
 
         [HttpPost("UploadFiles")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Post(List<IFormFile> files)
         {
             var consentFeature = HttpContext.Features.Get<ITrackingConsentFeature>();
