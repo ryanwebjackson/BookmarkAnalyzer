@@ -59,7 +59,8 @@ namespace BookmarkImportClient.Web.UAT
             await Expect(Page.Locator("#upload-file-size"))
                 .ToHaveTextAsync($"{Encoding.UTF8.GetByteCount(BookmarksHtml)} bytes");
             await Expect(Page.Locator("#records-loaded")).ToHaveTextAsync("3");
-            await Expect(Page.Locator(".navbar-brand")).ToContainTextAsync("BookmarkImportClient.Web");
+            await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkImportClient.Web" }))
+                .ToBeVisibleAsync();
         }
 
         [Test]
