@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -40,6 +40,12 @@ namespace BookmarkImportClient.Web.Controllers
         {
             ViewData["Message"] = "Bookmarks import files were processed without error.";
 
+            return View();
+        }
+
+        [HttpGet]
+        public IActionResult Privacy()
+        {
             return View();
         }
 
