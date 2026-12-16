@@ -6,7 +6,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.IO;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using NUnit.Framework;
 
 namespace BookmarkImportClient.Web.Tests
@@ -27,17 +31,38 @@ namespace BookmarkImportClient.Web.Tests
             """;
 
         private WebApplicationFactory<Program> _factory;
+        private string _identityDatabasePath;
+        private string _dataProtectionKeysPath;
 
         [OneTimeSetUp]
         public void CreateFactory()
         {
-            _factory = new WebApplicationFactory<Program>();
+            _identityDatabasePath = Path.Combine(
+                Path.GetTempPath(),
+                $"bookmark-analyzer-tests-{Guid.NewGuid():N}.db");
+            _dataProtectionKeysPath = _identityDatabasePath + "-keys";
+            _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+                builder.ConfigureAppConfiguration((_, configuration) =>
+                    configuration.AddInMemoryCollection(new Dictionary<string, string>
+                    {
+                        ["Authentication:DatabasePath"] = _identityDatabasePath,
+                        ["Authentication:DataProtectionKeysPath"] = _dataProtectionKeysPath
+                    })));
         }
 
         [OneTimeTearDown]
         public void DisposeFactory()
         {
             _factory?.Dispose();
+            if (File.Exists(_identityDatabasePath))
+            {
+                File.Delete(_identityDatabasePath);
+            }
+
+            if (Directory.Exists(_dataProtectionKeysPath))
+            {
+                Directory.Delete(_dataProtectionKeysPath, recursive: true);
+            }
         }
 
         private HttpClient CreateClient() =>
@@ -50,10 +75,38 @@ namespace BookmarkImportClient.Web.Tests
 
         private async Task<string> GetHomePageHtmlAsync()
         {
-            using var client = CreateClient();
+            using var client = await CreateAuthenticatedClientAsync();
             var response = await client.GetAsync("/");
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             return await response.Content.ReadAsStringAsync();
+        }
+
+        private async Task<HttpClient> CreateAuthenticatedClientAsync()
+        {
+            var client = CreateClient();
+            var registerPage = await client.GetAsync("/Account/Register");
+            Assert.That(registerPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var registerHtml = await registerPage.Content.ReadAsStringAsync();
+            var antiforgeryCookie = GetAntiforgeryCookie(registerPage, client);
+            client.DefaultRequestHeaders.Add("Cookie", antiforgeryCookie);
+
+            var email = $"user-{Guid.NewGuid():N}@example.com";
+            using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = email,
+                ["Password"] = "Valid!Bookmark123",
+                ["ConfirmPassword"] = "Valid!Bookmark123",
+                ["ReturnUrl"] = "https://example.invalid/",
+                ["__RequestVerificationToken"] = GetAntiforgeryToken(registerHtml)
+            });
+            var registerResponse = await client.PostAsync("/Account/Register", form);
+            Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            var redirectUri = new Uri(client.BaseAddress, registerResponse.Headers.Location);
+            Assert.That(redirectUri.Host, Is.EqualTo("localhost"));
+            Assert.That(redirectUri.AbsolutePath, Is.EqualTo("/"));
+            var authenticationCookie = GetCookie(registerResponse, ".BookmarkAnalyzer.Auth");
+            SetCookies(client, antiforgeryCookie, authenticationCookie);
+            return client;
         }
 
         private static string FindUploadFormTag(string html)
@@ -82,13 +135,36 @@ namespace BookmarkImportClient.Web.Tests
             return GetAttribute(input.Value, "value");
         }
 
-        private static string GetAntiforgeryCookie(HttpResponseMessage response)
+        private static string GetAntiforgeryCookie(HttpResponseMessage response, HttpClient client)
         {
-            Assert.That(response.Headers.TryGetValues("Set-Cookie", out var cookies), Is.True);
-            var cookie = cookies.FirstOrDefault(value =>
-                value.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+            var cookie = GetCookie(response, ".AspNetCore.Antiforgery.");
+            if (cookie == null && client.DefaultRequestHeaders.TryGetValues("Cookie", out var existingCookies))
+            {
+                cookie = existingCookies
+                    .SelectMany(value => value.Split(';'))
+                    .Select(value => value.Trim())
+                    .FirstOrDefault(value => value.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+            }
+
             Assert.That(cookie, Is.Not.Null, "The home page should set the antiforgery cookie.");
-            return cookie.Split(';')[0];
+            return cookie;
+        }
+
+        private static string GetCookie(HttpResponseMessage response, string namePrefix)
+        {
+            if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))
+            {
+                return null;
+            }
+
+            var cookie = cookies.FirstOrDefault(value => value.StartsWith(namePrefix, StringComparison.Ordinal));
+            return cookie?.Split(';')[0];
+        }
+
+        private static void SetCookies(HttpClient client, params string[] cookies)
+        {
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add("Cookie", string.Join("; ", cookies));
         }
 
         [Test]
@@ -140,6 +216,34 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(html, Does.Contain("samesite=lax"));
         }
 
+        [Test]
+        public async Task AnonymousRequest_ToProtectedPage_RedirectsToLogin()
+        {
+            using var client = CreateClient();
+
+            var response = await client.GetAsync("/Analyze");
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            var redirect = response.Headers.Location;
+            Assert.That(redirect, Is.Not.Null);
+            Assert.That(
+                redirect.AbsolutePath,
+                Is.EqualTo("/Account/Login"));
+            Assert.That(redirect.Query, Does.Contain("ReturnUrl=%2FAnalyze"));
+        }
+
+        [Test]
+        public async Task SignInAndRegistrationPages_AreAvailableToAnonymousVisitors()
+        {
+            using var client = CreateClient();
+
+            var login = await client.GetAsync("/Account/Login");
+            var register = await client.GetAsync("/Account/Register");
+
+            Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
         private static MultipartFormDataContent CreateBookmarkUpload()
         {
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
@@ -153,10 +257,11 @@ namespace BookmarkImportClient.Web.Tests
         [Test]
         public async Task UploadForm_WithoutConsentShowsConsentRequiredPage()
         {
-            using var client = CreateClient();
+            using var client = await CreateAuthenticatedClientAsync();
             var homePage = await client.GetAsync("/");
             var homeHtml = await homePage.Content.ReadAsStringAsync();
-            client.DefaultRequestHeaders.Add("Cookie", GetAntiforgeryCookie(homePage));
+            SetCookies(client, GetCookieFromClient(client, ".BookmarkAnalyzer.Auth"),
+                GetAntiforgeryCookie(homePage, client));
 
             using var content = CreateBookmarkUpload();
             content.Add(new StringContent(GetAntiforgeryToken(homeHtml)), "__RequestVerificationToken");
@@ -175,15 +280,13 @@ namespace BookmarkImportClient.Web.Tests
         [Test]
         public async Task UploadForm_WithoutAntiforgeryTokenIsRejected()
         {
-            using var client = CreateClient();
+            using var client = await CreateAuthenticatedClientAsync();
             var homePage = await client.GetAsync("/");
             var homeHtml = await homePage.Content.ReadAsStringAsync();
             var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
             Assert.That(consentCookie.Success, Is.True);
             var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
-            client.DefaultRequestHeaders.Add(
-                "Cookie",
-                $"{GetAntiforgeryCookie(homePage)}; {cookieValue}");
+            SetCookies(client, GetCookieFromClient(client, ".BookmarkAnalyzer.Auth"), cookieValue);
 
             using var content = CreateBookmarkUpload();
             var response = await client.PostAsync("/UploadFiles", content);
@@ -194,16 +297,17 @@ namespace BookmarkImportClient.Web.Tests
         [Test]
         public async Task UploadForm_WithConsent_RedirectsToAnalysis()
         {
-            using var client = CreateClient();
+            using var client = await CreateAuthenticatedClientAsync();
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
             var homePage = await client.GetAsync("/");
             var homeHtml = await homePage.Content.ReadAsStringAsync();
             var consentCookie = Regex.Match(homeHtml, "data-cookie-string=\"([^\"]+)\"");
             Assert.That(consentCookie.Success, Is.True, "Cookie consent notice should provide its consent cookie.");
             var cookieValue = WebUtility.HtmlDecode(consentCookie.Groups[1].Value).Split(';')[0];
-            var antiforgeryCookie = GetAntiforgeryCookie(homePage);
+            var antiforgeryCookie = GetAntiforgeryCookie(homePage, client);
             var antiforgeryToken = GetAntiforgeryToken(homeHtml);
-            client.DefaultRequestHeaders.Add("Cookie", $"{antiforgeryCookie}; {cookieValue}");
+            var authenticationCookie = GetCookieFromClient(client, ".BookmarkAnalyzer.Auth");
+            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie);
 
             using var content = CreateBookmarkUpload();
             content.Add(new StringContent(antiforgeryToken), "__RequestVerificationToken");
@@ -214,10 +318,7 @@ namespace BookmarkImportClient.Web.Tests
             var sessionCookie = response.Headers.GetValues("Set-Cookie")
                 .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
                 .Split(';')[0];
-            client.DefaultRequestHeaders.Remove("Cookie");
-            client.DefaultRequestHeaders.Add(
-                "Cookie",
-                $"{antiforgeryCookie}; {cookieValue}; {sessionCookie}");
+            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie, sessionCookie);
             var analysisPage = await client.GetAsync(response.Headers.Location);
             Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
@@ -228,6 +329,19 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(analysisHtml, Does.Contain("id=\"link-count\">3"));
             Assert.That(analysisHtml, Does.Contain("id=\"earliest-bookmark-date\">2020-09-13 12:26:40Z"));
             Assert.That(analysisHtml, Does.Contain("id=\"latest-bookmark-date\">2020-09-13 12:26:42Z"));
+        }
+
+        private static string GetCookieFromClient(HttpClient client, string namePrefix)
+        {
+            if (client.DefaultRequestHeaders.TryGetValues("Cookie", out var cookies))
+            {
+                return cookies
+                    .SelectMany(value => value.Split(';'))
+                    .Select(value => value.Trim())
+                    .FirstOrDefault(value => value.StartsWith(namePrefix, StringComparison.Ordinal));
+            }
+
+            return null;
         }
     }
 }

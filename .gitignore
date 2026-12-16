@@ -43,3 +43,6 @@ Thumbs.db
 /Backup
 /Backup2
 /Backup3
+
+# Local authentication database
+/BookmarkImportClient.Web/App_Data/

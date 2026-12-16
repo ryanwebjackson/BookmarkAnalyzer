@@ -34,6 +34,22 @@
                         <li><a asp-area="" asp-controller="Home" asp-action="About">About</a></li>
                         <li><a asp-area="" asp-controller="Diagnostics" asp-action="Index">Diagnostics</a></li>
                     </ul>
+                    <ul class="nav navbar-nav navbar-right">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li><span class="navbar-text">@User.Identity.Name</span></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="navbar-form">
+                                    <button type="submit" class="btn btn-link navbar-link">Sign out</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li><a asp-controller="Account" asp-action="Register">Create account</a></li>
+                            <li><a asp-controller="Account" asp-action="Login">Sign in</a></li>
+                        }
+                    </ul>
                 </div>
             </div>
         </nav>
