@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -48,7 +49,7 @@ public sealed class AccountControllerTests
         });
 
         Assert.That(result, Is.TypeOf<ViewResult>());
-        Assert.That(controller.ModelState[string.Empty].Errors[0].ErrorMessage, Is.EqualTo("Invalid login attempt."));
+        Assert.That(((LoginViewModel)((ViewResult)result).Model).ErrorMessage, Is.EqualTo("Invalid login attempt."));
         Assert.That(signInManager.PasswordSignInCalls, Is.EqualTo(1));
         Assert.That(signInManager.LastLockoutOnFailure, Is.True);
     }
@@ -119,6 +120,67 @@ public sealed class AccountControllerTests
     }
 
     [Test]
+    public async Task GoogleCallback_WithVerifiedNewEmail_CreatesAndSignsInAccount()
+    {
+        var userManager = new TestUserManager();
+        var signInManager = new TestSignInManager
+        {
+            ExternalLoginInfo = CreateGoogleLoginInfo(emailVerified: true)
+        };
+        var controller = CreateController(userManager, signInManager);
+
+        var result = await controller.ExternalLoginCallback("/Analyze");
+
+        Assert.That(result, Is.TypeOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Analyze"));
+        Assert.That(userManager.CreatedUser.Email, Is.EqualTo("person@example.com"));
+        Assert.That(userManager.AddedExternalLogin, Is.Not.Null);
+        Assert.That(signInManager.SignedInUser, Is.SameAs(userManager.CreatedUser));
+    }
+
+    [Test]
+    public async Task GoogleCallback_WithUnverifiedEmail_DoesNotCreateAccount()
+    {
+        var userManager = new TestUserManager();
+        var signInManager = new TestSignInManager
+        {
+            ExternalLoginInfo = CreateGoogleLoginInfo(emailVerified: false)
+        };
+        var controller = CreateController(userManager, signInManager);
+
+        var result = await controller.ExternalLoginCallback();
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(userManager.CreatedUser, Is.Null);
+        Assert.That(
+            ((LoginViewModel)((ViewResult)result).Model).ErrorMessage,
+            Does.Contain("verified email"));
+    }
+
+    [Test]
+    public async Task GoogleCallback_WithExistingEmail_DoesNotLinkWithoutUserAuthentication()
+    {
+        var userManager = new TestUserManager
+        {
+            ExistingUser = new IdentityUser { Email = "person@example.com" }
+        };
+        var signInManager = new TestSignInManager
+        {
+            ExternalLoginInfo = CreateGoogleLoginInfo(emailVerified: true)
+        };
+        var controller = CreateController(userManager, signInManager);
+
+        var result = await controller.ExternalLoginCallback();
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(userManager.CreatedUser, Is.Null);
+        Assert.That(userManager.AddedExternalLogin, Is.Null);
+        Assert.That(
+            ((LoginViewModel)((ViewResult)result).Model).ErrorMessage,
+            Does.Contain("already exists"));
+    }
+
+    [Test]
     public async Task Login_SuccessWithExternalReturnUrl_RedirectsToHome()
     {
         var signInManager = new TestSignInManager { PasswordSignInResult = IdentitySignInResult.Success };
@@ -140,7 +202,10 @@ public sealed class AccountControllerTests
         TestUserManager userManager,
         TestSignInManager signInManager)
     {
-        var controller = new AccountController(userManager, signInManager);
+        var controller = new AccountController(
+            userManager,
+            signInManager,
+            NullLogger<AccountController>.Instance);
         var controllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext(),
@@ -149,6 +214,17 @@ public sealed class AccountControllerTests
         controller.ControllerContext = controllerContext;
         controller.Url = new UrlHelper(controllerContext);
         return controller;
+    }
+
+    private static ExternalLoginInfo CreateGoogleLoginInfo(bool emailVerified)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.Email, "person@example.com"),
+            new("email_verified", emailVerified ? "true" : "false")
+        };
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Google"));
+        return new ExternalLoginInfo(principal, "Google", "google-user-id", "Google");
     }
 
     private sealed class TestUserManager : UserManager<IdentityUser>
@@ -170,6 +246,26 @@ public sealed class AccountControllerTests
         public IdentityUser CreatedUser { get; private set; }
         public string CreatedPassword { get; private set; }
         public IdentityResult CreateResult { get; set; } = IdentityResult.Success;
+        public IdentityUser ExistingUser { get; set; }
+        public UserLoginInfo AddedExternalLogin { get; private set; }
+
+        public override Task<IdentityUser> FindByEmailAsync(string email) =>
+            Task.FromResult(ExistingUser);
+
+        public override Task<IdentityResult> CreateAsync(IdentityUser user)
+        {
+            CreatedUser = user;
+            return Task.FromResult(CreateResult);
+        }
+
+        public override Task<IdentityResult> AddLoginAsync(IdentityUser user, UserLoginInfo login)
+        {
+            AddedExternalLogin = login;
+            return Task.FromResult(IdentityResult.Success);
+        }
+
+        public override Task<IdentityResult> DeleteAsync(IdentityUser user) =>
+            Task.FromResult(IdentityResult.Success);
 
         public override Task<IdentityResult> CreateAsync(IdentityUser user, string password)
         {
@@ -200,6 +296,20 @@ public sealed class AccountControllerTests
         public bool LastLockoutOnFailure { get; private set; }
         public IdentitySignInResult PasswordSignInResult { get; set; } = IdentitySignInResult.Failed;
         public IdentityUser SignedInUser { get; private set; }
+        public ExternalLoginInfo ExternalLoginInfo { get; set; }
+
+        public override Task<IEnumerable<AuthenticationScheme>> GetExternalAuthenticationSchemesAsync() =>
+            Task.FromResult<IEnumerable<AuthenticationScheme>>(Array.Empty<AuthenticationScheme>());
+
+        public override Task<ExternalLoginInfo> GetExternalLoginInfoAsync(string expectedXsrf = null) =>
+            Task.FromResult(ExternalLoginInfo);
+
+        public override Task<IdentitySignInResult> ExternalLoginSignInAsync(
+            string loginProvider,
+            string providerKey,
+            bool isPersistent,
+            bool bypassTwoFactor = false) =>
+            Task.FromResult(IdentitySignInResult.Failed);
 
         public override Task<IdentitySignInResult> PasswordSignInAsync(
             string userName,

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Collections.Generic;
 
 namespace BookmarkImportClient.Web.Models;
 
@@ -15,6 +16,10 @@ public sealed class LoginViewModel
     public bool RememberMe { get; set; }
 
     public string ReturnUrl { get; set; }
+
+    public string ErrorMessage { get; set; }
+
+    public IList<string> ExternalProviders { get; set; } = new List<string>();
 }
 
 public sealed class RegisterViewModel
