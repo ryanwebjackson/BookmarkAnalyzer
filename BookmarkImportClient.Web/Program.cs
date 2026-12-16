@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,6 +70,28 @@ builder.Services
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (string.IsNullOrWhiteSpace(googleClientId) != string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    throw new InvalidOperationException(
+        "Google authentication requires both Authentication:Google:ClientId and Authentication:Google:ClientSecret.");
+}
+
+if (!string.IsNullOrWhiteSpace(googleClientId))
+{
+    builder.Services.AddAuthentication()
+        .AddGoogle("Google", "Google", options =>
+        {
+            options.ClientId = googleClientId;
+            options.ClientSecret = googleClientSecret;
+            options.SignInScheme = IdentityConstants.ExternalScheme;
+            options.Scope.Add("email");
+            options.Scope.Add("profile");
+            options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+        });
+}
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = ".BookmarkAnalyzer.Auth";
