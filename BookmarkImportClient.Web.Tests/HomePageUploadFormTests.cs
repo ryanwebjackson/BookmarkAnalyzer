@@ -8,9 +8,10 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.IO;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 namespace BookmarkImportClient.Web.Tests
@@ -33,6 +34,7 @@ namespace BookmarkImportClient.Web.Tests
         private WebApplicationFactory<Program> _factory;
         private string _identityDatabasePath;
         private string _dataProtectionKeysPath;
+        private readonly Dictionary<string, string> _previousEnvironmentValues = new();
 
         [OneTimeSetUp]
         public void CreateFactory()
@@ -41,13 +43,11 @@ namespace BookmarkImportClient.Web.Tests
                 Path.GetTempPath(),
                 $"bookmark-analyzer-tests-{Guid.NewGuid():N}.db");
             _dataProtectionKeysPath = _identityDatabasePath + "-keys";
-            _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-                builder.ConfigureAppConfiguration((_, configuration) =>
-                    configuration.AddInMemoryCollection(new Dictionary<string, string>
-                    {
-                        ["Authentication:DatabasePath"] = _identityDatabasePath,
-                        ["Authentication:DataProtectionKeysPath"] = _dataProtectionKeysPath
-                    })));
+            SetEnvironmentValue("Authentication__DatabasePath", _identityDatabasePath);
+            SetEnvironmentValue("Authentication__DataProtectionKeysPath", _dataProtectionKeysPath);
+            SetEnvironmentValue("Authentication__Google__ClientId", "google-test-client-id");
+            SetEnvironmentValue("Authentication__Google__ClientSecret", "google-test-client-secret");
+            _factory = new WebApplicationFactory<Program>();
         }
 
         [OneTimeTearDown]
@@ -63,6 +63,11 @@ namespace BookmarkImportClient.Web.Tests
             {
                 Directory.Delete(_dataProtectionKeysPath, recursive: true);
             }
+
+            foreach (var (name, value) in _previousEnvironmentValues)
+            {
+                Environment.SetEnvironmentVariable(name, value);
+            }
         }
 
         private HttpClient CreateClient() =>
@@ -72,6 +77,12 @@ namespace BookmarkImportClient.Web.Tests
                 BaseAddress = new Uri("https://localhost"),
                 AllowAutoRedirect = false
             });
+
+        private void SetEnvironmentValue(string name, string value)
+        {
+            _previousEnvironmentValues[name] = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
 
         private async Task<string> GetHomePageHtmlAsync()
         {
@@ -242,6 +253,37 @@ namespace BookmarkImportClient.Web.Tests
 
             Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        [Test]
+        public async Task LoginPage_OffersGoogleSignInWhenConfigured()
+        {
+            using var client = CreateClient();
+            Assert.That(
+                _factory.Services.GetRequiredService<IConfiguration>()["Authentication:Google:ClientId"],
+                Is.EqualTo("google-test-client-id"));
+            var schemes = await _factory.Services
+                .GetRequiredService<IAuthenticationSchemeProvider>()
+                .GetAllSchemesAsync();
+            Assert.That(schemes.Select(scheme => scheme.Name), Does.Contain("Google"));
+            var loginPage = await client.GetAsync("/Account/Login?returnUrl=%2FAnalyze");
+            var loginHtml = await loginPage.Content.ReadAsStringAsync();
+
+            Assert.That(loginPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(loginHtml, Does.Contain("Continue with Google"));
+
+            client.DefaultRequestHeaders.Add("Cookie", GetAntiforgeryCookie(loginPage, client));
+            using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["provider"] = "Google",
+                ["returnUrl"] = "/Analyze",
+                ["__RequestVerificationToken"] = GetAntiforgeryToken(loginHtml)
+            });
+            var response = await client.PostAsync("/Account/ExternalLogin", form);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location?.Host, Is.EqualTo("accounts.google.com"));
+            Assert.That(response.Headers.Location?.Query, Does.Contain("client_id=google-test-client-id"));
         }
 
         private static MultipartFormDataContent CreateBookmarkUpload()

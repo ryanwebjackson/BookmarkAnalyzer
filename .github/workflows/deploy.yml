@@ -77,6 +77,8 @@ jobs:
         env:
           BOOKMARK_STORE_PROVIDER: ${{ vars.BOOKMARK_STORE_PROVIDER }}
           BOOKMARK_STORE_CONNECTION_STRING: ${{ secrets.BOOKMARK_STORE_CONNECTION_STRING }}
+          GOOGLE_AUTH_CLIENT_ID: ${{ secrets.GOOGLE_AUTH_CLIENT_ID }}
+          GOOGLE_AUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_AUTH_CLIENT_SECRET }}
         run: |
           $webConfigPath = Join-Path $PWD 'publish\web.config'
           if (-not (Test-Path -LiteralPath $webConfigPath)) {
@@ -126,6 +128,30 @@ jobs:
             $connectionString.SetAttribute('value', $env:BOOKMARK_STORE_CONNECTION_STRING)
           } elseif ($connectionString) {
             [void]$environmentVariables.RemoveChild($connectionString)
+          }
+
+          $googleClientId = $env:GOOGLE_AUTH_CLIENT_ID
+          $googleClientSecret = $env:GOOGLE_AUTH_CLIENT_SECRET
+          if ([string]::IsNullOrWhiteSpace($googleClientId) -ne [string]::IsNullOrWhiteSpace($googleClientSecret)) {
+            throw "GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET must both be configured."
+          }
+
+          $googleSettings = @(
+            @{ Name = 'Authentication__Google__ClientId'; Value = $googleClientId },
+            @{ Name = 'Authentication__Google__ClientSecret'; Value = $googleClientSecret }
+          )
+          foreach ($setting in $googleSettings) {
+            $node = $environmentVariables.SelectSingleNode("environmentVariable[@name='$($setting.Name)']")
+            if (-not [string]::IsNullOrWhiteSpace($setting.Value)) {
+              if (-not $node) {
+                $node = $config.CreateElement('environmentVariable')
+                $node.SetAttribute('name', $setting.Name)
+                [void]$environmentVariables.AppendChild($node)
+              }
+              $node.SetAttribute('value', $setting.Value)
+            } elseif ($node) {
+              [void]$environmentVariables.RemoveChild($node)
+            }
           }
 
           $config.Save($webConfigPath)
