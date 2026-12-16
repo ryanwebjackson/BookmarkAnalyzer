@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
@@ -128,25 +129,20 @@ public sealed class ConsentUATTests : PageTest
         var cookies = await Context.CookiesAsync();
         var cookieHeader = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
 
-        var apiContext = await Playwright.APIRequest.NewContextAsync(new APIRequestNewContextOptions
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        // Accept self-signed dev cert like Playwright does with IgnoreHTTPSErrors
+        handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
+        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(BaseUrl) };
+        http.DefaultRequestHeaders.Add("Cookie", cookieHeader);
+
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            BaseURL = BaseUrl,
-            IgnoreHTTPSErrors = true,
-            ExtraHTTPHeaders = new Dictionary<string, string> { ["Cookie"] = cookieHeader }
+            ["__RequestVerificationToken"] = token,
+            ["returnUrl"] = "https://example.com"
         });
 
-        var form = FormData.Create();
-        form.Append("__RequestVerificationToken", token);
-        form.Append("returnUrl", "https://example.com");
-
-        var response = await apiContext.PostAsync("/Consent/Accept?returnUrl=https://example.com",
-            new APIRequestContextOptions
-            {
-                Form = form,
-                MaxRedirects = 0
-            });
-
-        var location = response.Headers.TryGetValue("location", out var loc) ? loc : "";
+        var response = await http.PostAsync("/Consent/Accept?returnUrl=https://example.com", content);
+        var location = response.Headers.Location?.ToString() ?? "";
         Assert.That(location, Does.Not.Contain("example.com"));
         Assert.That(location, Does.Contain("/Home"));
     }
@@ -164,23 +160,17 @@ public sealed class ConsentUATTests : PageTest
     [Test]
     public async Task UAT11_AntiForgery_Is_Enforced()
     {
-        var apiContext = await Playwright.APIRequest.NewContextAsync(new APIRequestNewContextOptions
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
+        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(BaseUrl) };
+
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            BaseURL = BaseUrl,
-            IgnoreHTTPSErrors = true
+            ["returnUrl"] = "/"
         });
 
-        var form = FormData.Create();
-        form.Append("returnUrl", "/");
-
-        var response = await apiContext.PostAsync("/Consent/Accept",
-            new APIRequestContextOptions
-            {
-                Form = form,
-                MaxRedirects = 0
-            });
-
-        Assert.That(response.Status, Is.EqualTo(400));
+        var response = await http.PostAsync("/Consent/Accept", content);
+        Assert.That((int)response.StatusCode, Is.EqualTo(400));
     }
 
     [Test]
