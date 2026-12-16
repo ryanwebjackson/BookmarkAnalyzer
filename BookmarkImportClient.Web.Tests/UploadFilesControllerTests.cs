@@ -68,9 +68,8 @@ namespace BookmarkImportClient.Web.Tests
                 }
             };
             var result = await controller.Post(files.ToList());
-            store.TryGet(
-                session.GetString(BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey) ?? string.Empty,
-                out var data);
+            var data = await store.GetAsync(
+                session.GetString(BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey) ?? string.Empty);
             return (result, data);
         }
 

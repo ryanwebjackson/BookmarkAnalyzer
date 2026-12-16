@@ -72,6 +72,64 @@ jobs:
       - name: Publish
         run: dotnet publish BookmarkImportClient.Web/BookmarkImportClient.Web.csproj --configuration Release --runtime win-x86 --self-contained false --output ./publish
 
+      - name: Configure bookmark store
+        shell: pwsh
+        env:
+          BOOKMARK_STORE_PROVIDER: ${{ vars.BOOKMARK_STORE_PROVIDER }}
+          BOOKMARK_STORE_CONNECTION_STRING: ${{ secrets.BOOKMARK_STORE_CONNECTION_STRING }}
+        run: |
+          $webConfigPath = Join-Path $PWD 'publish\web.config'
+          if (-not (Test-Path -LiteralPath $webConfigPath)) {
+            throw "Published web.config was not found."
+          }
+
+          [xml]$config = Get-Content -LiteralPath $webConfigPath -Raw
+          $aspNetCore = $config.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+          if (-not $aspNetCore) {
+            throw "Could not find the aspNetCore element in the published web.config."
+          }
+
+          $provider = $env:BOOKMARK_STORE_PROVIDER
+          if ([string]::IsNullOrWhiteSpace($provider)) {
+            $provider = 'InMemory'
+          }
+          switch ($provider.Trim().ToLowerInvariant()) {
+            'inmemory' { $provider = 'InMemory' }
+            'sqlserver' { $provider = 'SqlServer' }
+            default { throw "Unsupported BOOKMARK_STORE_PROVIDER. Use InMemory or SqlServer." }
+          }
+
+          $environmentVariables = $aspNetCore.SelectSingleNode('environmentVariables')
+          if (-not $environmentVariables) {
+            $environmentVariables = $config.CreateElement('environmentVariables')
+            [void]$aspNetCore.AppendChild($environmentVariables)
+          }
+
+          $providerSetting = $environmentVariables.SelectSingleNode("environmentVariable[@name='BookmarkStore__Provider']")
+          if (-not $providerSetting) {
+            $providerSetting = $config.CreateElement('environmentVariable')
+            $providerSetting.SetAttribute('name', 'BookmarkStore__Provider')
+            [void]$environmentVariables.AppendChild($providerSetting)
+          }
+          $providerSetting.SetAttribute('value', $provider)
+
+          $connectionString = $environmentVariables.SelectSingleNode("environmentVariable[@name='ConnectionStrings__BookmarkStore']")
+          if ($provider -eq 'SqlServer') {
+            if ([string]::IsNullOrWhiteSpace($env:BOOKMARK_STORE_CONNECTION_STRING)) {
+              throw "BOOKMARK_STORE_CONNECTION_STRING is required when the provider is SqlServer."
+            }
+            if (-not $connectionString) {
+              $connectionString = $config.CreateElement('environmentVariable')
+              $connectionString.SetAttribute('name', 'ConnectionStrings__BookmarkStore')
+              [void]$environmentVariables.AppendChild($connectionString)
+            }
+            $connectionString.SetAttribute('value', $env:BOOKMARK_STORE_CONNECTION_STRING)
+          } elseif ($connectionString) {
+            [void]$environmentVariables.RemoveChild($connectionString)
+          }
+
+          $config.Save($webConfigPath)
+
       - name: Deploy via Web Deploy
         uses: rasmusbuchholdt/simply-web-deploy@2.2.0
         with:

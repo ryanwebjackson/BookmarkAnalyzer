@@ -15,12 +15,12 @@ namespace FileUploadSample.Controllers
     {
         private readonly NetscapeBookmarkFileLoader _fileLoader;
         private readonly BookmarkAnalysisService _analysisService;
-        private readonly UploadedBookmarkStore _bookmarkStore;
+        private readonly IUploadedBookmarkStore _bookmarkStore;
 
         public UploadFilesController(
             NetscapeBookmarkFileLoader fileLoader,
             BookmarkAnalysisService analysisService,
-            UploadedBookmarkStore bookmarkStore)
+            IUploadedBookmarkStore bookmarkStore)
         {
             _fileLoader = fileLoader;
             _analysisService = analysisService;
@@ -58,14 +58,14 @@ namespace FileUploadSample.Controllers
                 HttpContext.Session.SetString(UploadedBookmarkStore.SessionKey, sessionUploadKey);
             }
 
-            _bookmarkStore.Save(sessionUploadKey, new UploadedBookmarkData
+            await _bookmarkStore.SaveAsync(sessionUploadKey, new UploadedBookmarkData
             {
                 FileNames = string.Join(", ", uploadedFiles.Select(file => file.FileName)),
                 FileSize = size,
                 UploadedAtUtc = System.DateTimeOffset.UtcNow,
                 BookmarkFiles = bookmarkFiles,
                 Analysis = _analysisService.Analyze(bookmarkFiles)
-            });
+            }, HttpContext.RequestAborted);
 
             return RedirectToAction("Index", "Analyze");
         }

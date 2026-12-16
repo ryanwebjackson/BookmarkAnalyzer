@@ -21,7 +21,29 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
-builder.Services.AddSingleton<BookmarkImportClient.Web.Services.UploadedBookmarkStore>();
+var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "InMemory";
+switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
+{
+    case "inmemory":
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.UploadedBookmarkStore>();
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+            services => services.GetRequiredService<BookmarkImportClient.Web.Services.UploadedBookmarkStore>());
+        break;
+    case "sqlserver":
+        var connectionString = builder.Configuration["ConnectionStrings:BookmarkStore"];
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new System.InvalidOperationException(
+                "BookmarkStore:Provider is SqlServer, but ConnectionStrings:BookmarkStore is not configured.");
+        }
+
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+            new BookmarkImportClient.Web.Services.SqlServerUploadedBookmarkStore(connectionString));
+        break;
+    default:
+        throw new System.InvalidOperationException(
+            $"Unsupported BookmarkStore:Provider '{bookmarkStoreProvider}'. Use InMemory or SqlServer.");
+}
 
 var app = builder.Build();
 

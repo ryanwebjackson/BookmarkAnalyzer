@@ -1,0 +1,28 @@
+@model DiagnosticsViewModel
+@{
+    ViewData["Title"] = "Diagnostics";
+}
+
+<h1>Diagnostics</h1>
+<p>Bookmark store provider: <strong>@Model.BookmarkStoreProvider</strong></p>
+
+@if (!Model.CanTestDatabase && !Model.ConnectionSucceeded.HasValue)
+{
+    <p id="database-test-unavailable">
+        Database connection testing requires the SqlServer provider and a configured connection string.
+    </p>
+}
+
+<form asp-controller="Diagnostics" asp-action="TestDatabaseConnection" method="post">
+    <button type="submit" class="btn btn-primary" disabled="@(!Model.CanTestDatabase)">
+        Test database connection
+    </button>
+</form>
+
+@if (Model.ConnectionSucceeded.HasValue)
+{
+    <div class="alert @(Model.ConnectionSucceeded.Value ? "alert-success" : "alert-danger")"
+         role="status" id="database-connection-result">
+        @Model.Message
+    </div>
+}
