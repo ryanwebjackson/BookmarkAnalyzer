@@ -18,6 +18,7 @@ namespace BookmarkImportClient.Web.UAT
         public static string BaseUrl { get; private set; }
 
         private Process _appProcess;
+        private string _localAppDataDirectory;
         private readonly StringBuilder _appOutput = new StringBuilder();
 
         [OneTimeSetUp]
@@ -32,6 +33,9 @@ namespace BookmarkImportClient.Web.UAT
 
             var repoRoot = FindRepoRoot();
             BaseUrl = $"http://127.0.0.1:{GetFreePort()}";
+            _localAppDataDirectory = Path.Combine(
+                Path.GetTempPath(),
+                $"bookmark-analyzer-uat-{Guid.NewGuid():N}");
 
             var startInfo = new ProcessStartInfo("dotnet")
             {
@@ -48,6 +52,10 @@ namespace BookmarkImportClient.Web.UAT
             startInfo.ArgumentList.Add("--no-launch-profile");
             startInfo.Environment["ASPNETCORE_URLS"] = BaseUrl;
             startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+            startInfo.Environment["Authentication__DatabasePath"] =
+                Path.Combine(_localAppDataDirectory, "bookmark-auth.db");
+            startInfo.Environment["Authentication__DataProtectionKeysPath"] =
+                Path.Combine(_localAppDataDirectory, "DataProtection-Keys");
 
             _appProcess = new Process { StartInfo = startInfo };
             _appProcess.OutputDataReceived += (_, e) => AppendOutput(e.Data);
@@ -76,6 +84,11 @@ namespace BookmarkImportClient.Web.UAT
 
             _appProcess?.Dispose();
             _appProcess = null;
+            if (_localAppDataDirectory != null && Directory.Exists(_localAppDataDirectory))
+            {
+                Directory.Delete(_localAppDataDirectory, recursive: true);
+                _localAppDataDirectory = null;
+            }
         }
 
         private void AppendOutput(string line)

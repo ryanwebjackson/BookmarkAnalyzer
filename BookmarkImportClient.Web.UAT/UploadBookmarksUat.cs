@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -29,6 +30,16 @@ namespace BookmarkImportClient.Web.UAT
                 BaseURL = AppFixture.BaseUrl,
                 IgnoreHTTPSErrors = true
             };
+
+        [SetUp]
+        public async Task SignInBeforeEachTest()
+        {
+            await Page.GotoAsync("/Account/Register");
+            await Page.GetByLabel("Email").FillAsync($"uat-{Guid.NewGuid():N}@example.com");
+            await Page.GetByLabel("Password", new() { Exact = true }).FillAsync("Uat!SecurePassword123");
+            await Page.GetByLabel("Confirm password").FillAsync("Uat!SecurePassword123");
+            await Page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
+        }
 
         [Test]
         public async Task HomePage_ShowsTheUploadForm()
@@ -96,6 +107,7 @@ namespace BookmarkImportClient.Web.UAT
         public async Task AnalyzeLink_OpensTheAnalyzePage()
         {
             await Page.GotoAsync("/");
+            await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
 
             await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze" }).ClickAsync();
 
