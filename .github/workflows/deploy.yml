@@ -84,7 +84,7 @@ jobs:
           }
 
           [xml]$config = Get-Content -LiteralPath $webConfigPath -Raw
-          $aspNetCore = $config.SelectSingleNode('/configuration/system.webServer/aspNetCore')
+          $aspNetCore = $config.SelectSingleNode('/configuration/location/system.webServer/aspNetCore')
           if (-not $aspNetCore) {
             throw "Could not find the aspNetCore element in the published web.config."
           }
