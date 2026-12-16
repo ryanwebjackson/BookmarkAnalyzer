@@ -1,10 +1,10 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace BookmarkImportClient.Web.UAT;
 
@@ -135,14 +135,14 @@ public sealed class ConsentUATTests : PageTest
             ExtraHTTPHeaders = new Dictionary<string, string> { ["Cookie"] = cookieHeader }
         });
 
+        var form = FormData.Create();
+        form.Append("__RequestVerificationToken", token);
+        form.Append("returnUrl", "https://example.com");
+
         var response = await apiContext.PostAsync("/Consent/Accept?returnUrl=https://example.com",
             new APIRequestContextOptions
             {
-                Form = new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = token,
-                    ["returnUrl"] = "https://example.com"
-                },
+                Form = form,
                 MaxRedirects = 0
             });
 
@@ -170,10 +170,13 @@ public sealed class ConsentUATTests : PageTest
             IgnoreHTTPSErrors = true
         });
 
+        var form = FormData.Create();
+        form.Append("returnUrl", "/");
+
         var response = await apiContext.PostAsync("/Consent/Accept",
             new APIRequestContextOptions
             {
-                Form = new Dictionary<string, string> { ["returnUrl"] = "/" },
+                Form = form,
                 MaxRedirects = 0
             });
 
