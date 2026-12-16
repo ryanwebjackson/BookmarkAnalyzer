@@ -1,3 +1,10 @@
+@using Microsoft.AspNetCore.Http.Features
+@{
+    var consentFeature = Context.Features.Get<ITrackingConsentFeature>();
+    var consentReturnUrl = Context.Request.Method == "GET"
+        ? Context.Request.Path.Value + Context.Request.QueryString.Value
+        : "/";
+}
 <!DOCTYPE html>
 <html>
     <head>
