@@ -1,0 +1,279 @@
+using System;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using BookmarkImportClient.Web.Controllers;
+using BookmarkImportClient.Web.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NUnit.Framework;
+using IdentitySignInResult = Microsoft.AspNetCore.Identity.SignInResult;
+
+namespace BookmarkImportClient.Web.Tests;
+
+[TestFixture]
+public sealed class AccountControllerTests
+{
+    [Test]
+    public async Task Login_InvalidModel_DoesNotAttemptSignIn()
+    {
+        var signInManager = new TestSignInManager();
+        var controller = CreateController(new TestUserManager(), signInManager);
+        controller.ModelState.AddModelError(nameof(LoginViewModel.Email), "Email is required.");
+        var model = new LoginViewModel();
+
+        var result = await controller.Login(model);
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(((ViewResult)result).Model, Is.SameAs(model));
+        Assert.That(signInManager.PasswordSignInCalls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Login_FailedAttempt_ReturnsGenericError()
+    {
+        var signInManager = new TestSignInManager { PasswordSignInResult = IdentitySignInResult.LockedOut };
+        var controller = CreateController(new TestUserManager(), signInManager);
+
+        var result = await controller.Login(new LoginViewModel
+        {
+            Email = "person@example.com",
+            Password = "incorrect"
+        });
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(controller.ModelState[string.Empty].Errors[0].ErrorMessage, Is.EqualTo("Invalid login attempt."));
+        Assert.That(signInManager.PasswordSignInCalls, Is.EqualTo(1));
+        Assert.That(signInManager.LastLockoutOnFailure, Is.True);
+    }
+
+    [Test]
+    public async Task Login_SuccessWithLocalReturnUrl_RedirectsToThatUrl()
+    {
+        var signInManager = new TestSignInManager { PasswordSignInResult = IdentitySignInResult.Success };
+        var controller = CreateController(new TestUserManager(), signInManager);
+
+        var result = await controller.Login(new LoginViewModel
+        {
+            Email = "person@example.com",
+            Password = "Valid!Password123",
+            RememberMe = true,
+            ReturnUrl = "/Analyze"
+        });
+
+        Assert.That(result, Is.TypeOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Analyze"));
+        Assert.That(signInManager.LastUserName, Is.EqualTo("person@example.com"));
+        Assert.That(signInManager.LastIsPersistent, Is.True);
+    }
+
+    [Test]
+    public async Task Register_Success_CreatesAndSignsInUser()
+    {
+        var userManager = new TestUserManager();
+        var signInManager = new TestSignInManager();
+        var controller = CreateController(userManager, signInManager);
+
+        var result = await controller.Register(new RegisterViewModel
+        {
+            Email = "person@example.com",
+            Password = "Valid!Password123",
+            ConfirmPassword = "Valid!Password123",
+            ReturnUrl = "/Analyze"
+        });
+
+        Assert.That(result, Is.TypeOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Analyze"));
+        Assert.That(userManager.CreatedUser.Email, Is.EqualTo("person@example.com"));
+        Assert.That(userManager.CreatedPassword, Is.EqualTo("Valid!Password123"));
+        Assert.That(signInManager.SignedInUser, Is.SameAs(userManager.CreatedUser));
+        Assert.That(signInManager.LastIsPersistent, Is.False);
+    }
+
+    [Test]
+    public async Task Register_FailedCreation_ShowsIdentityErrorsWithoutSigningIn()
+    {
+        var userManager = new TestUserManager
+        {
+            CreateResult = IdentityResult.Failed(new IdentityError { Description = "Email is already registered." })
+        };
+        var signInManager = new TestSignInManager();
+        var controller = CreateController(userManager, signInManager);
+
+        var result = await controller.Register(new RegisterViewModel
+        {
+            Email = "person@example.com",
+            Password = "Valid!Password123",
+            ConfirmPassword = "Valid!Password123"
+        });
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(controller.ModelState[string.Empty].Errors[0].ErrorMessage, Is.EqualTo("Email is already registered."));
+        Assert.That(signInManager.SignedInUser, Is.Null);
+    }
+
+    [Test]
+    public async Task Login_SuccessWithExternalReturnUrl_RedirectsToHome()
+    {
+        var signInManager = new TestSignInManager { PasswordSignInResult = IdentitySignInResult.Success };
+        var controller = CreateController(new TestUserManager(), signInManager);
+
+        var result = await controller.Login(new LoginViewModel
+        {
+            Email = "person@example.com",
+            Password = "Valid!Password123",
+            ReturnUrl = "https://example.invalid/"
+        });
+
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
+        Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+    }
+
+    private static AccountController CreateController(
+        TestUserManager userManager,
+        TestSignInManager signInManager)
+    {
+        var controller = new AccountController(userManager, signInManager);
+        var controllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+            RouteData = new RouteData()
+        };
+        controller.ControllerContext = controllerContext;
+        controller.Url = new UrlHelper(controllerContext);
+        return controller;
+    }
+
+    private sealed class TestUserManager : UserManager<IdentityUser>
+    {
+        public TestUserManager()
+            : base(
+                new TestUserStore(),
+                Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+                new PasswordHasher<IdentityUser>(),
+                Array.Empty<IUserValidator<IdentityUser>>(),
+                Array.Empty<IPasswordValidator<IdentityUser>>(),
+                new UpperInvariantLookupNormalizer(),
+                new IdentityErrorDescriber(),
+                null,
+                NullLogger<UserManager<IdentityUser>>.Instance)
+        {
+        }
+
+        public IdentityUser CreatedUser { get; private set; }
+        public string CreatedPassword { get; private set; }
+        public IdentityResult CreateResult { get; set; } = IdentityResult.Success;
+
+        public override Task<IdentityResult> CreateAsync(IdentityUser user, string password)
+        {
+            CreatedUser = user;
+            CreatedPassword = password;
+            return Task.FromResult(CreateResult);
+        }
+    }
+
+    private sealed class TestSignInManager : SignInManager<IdentityUser>
+    {
+        public TestSignInManager()
+            : base(
+                new TestUserManager(),
+                new HttpContextAccessor(),
+                new TestClaimsPrincipalFactory(),
+                Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+                NullLogger<SignInManager<IdentityUser>>.Instance,
+                new AuthenticationSchemeProvider(
+                    Microsoft.Extensions.Options.Options.Create(new AuthenticationOptions())),
+                new DefaultUserConfirmation<IdentityUser>())
+        {
+        }
+
+        public int PasswordSignInCalls { get; private set; }
+        public string LastUserName { get; private set; }
+        public bool LastIsPersistent { get; private set; }
+        public bool LastLockoutOnFailure { get; private set; }
+        public IdentitySignInResult PasswordSignInResult { get; set; } = IdentitySignInResult.Failed;
+        public IdentityUser SignedInUser { get; private set; }
+
+        public override Task<IdentitySignInResult> PasswordSignInAsync(
+            string userName,
+            string password,
+            bool isPersistent,
+            bool lockoutOnFailure)
+        {
+            PasswordSignInCalls++;
+            LastUserName = userName;
+            LastIsPersistent = isPersistent;
+            LastLockoutOnFailure = lockoutOnFailure;
+            return Task.FromResult(PasswordSignInResult);
+        }
+
+        public override Task SignInAsync(
+            IdentityUser user,
+            bool isPersistent,
+            string authenticationMethod = null)
+        {
+            SignedInUser = user;
+            LastIsPersistent = isPersistent;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TestClaimsPrincipalFactory : IUserClaimsPrincipalFactory<IdentityUser>
+    {
+        public Task<ClaimsPrincipal> CreateAsync(IdentityUser user) =>
+            Task.FromResult(new ClaimsPrincipal(new ClaimsIdentity()));
+    }
+
+    private sealed class TestUserStore : IUserStore<IdentityUser>
+    {
+        public Task<IdentityResult> CreateAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<IdentityResult> UpdateAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<string> GetUserIdAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.Id);
+
+        public Task<string> GetUserNameAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.UserName);
+
+        public Task SetUserNameAsync(IdentityUser user, string userName, CancellationToken cancellationToken)
+        {
+            user.UserName = userName;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> GetNormalizedUserNameAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.NormalizedUserName);
+
+        public Task<IdentityUser> FindByIdAsync(string userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IdentityUser>(null);
+
+        public Task<IdentityUser> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken) =>
+            Task.FromResult<IdentityUser>(null);
+
+        public Task SetNormalizedUserNameAsync(
+            IdentityUser user,
+            string normalizedName,
+            CancellationToken cancellationToken)
+        {
+            user.NormalizedUserName = normalizedName;
+            return Task.CompletedTask;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}
