@@ -46,6 +46,10 @@ The app applies `SameSite=Lax` as its minimum cookie policy. This replaced `Same
 
 ## Dependency rationale and tradeoffs
 
+### Identity database and SQLite
+
+ASP.NET Core Identity uses SQLite for account storage, with Entity Framework Core's SQLite provider. SQLite keeps setup self-contained without requiring a separately managed database server, and its database file survives application and server restarts when stored on durable disk. The default database and data-protection keys live under `BookmarkImportClient.Web/App_Data`; deployments that replace or use ephemeral application storage can lose the database or keys. Configure both paths to persistent, writable storage in production, restrict access to those files, and back them up. Losing only the data-protection keys invalidates existing sign-in cookies but does not delete accounts. SQLite is intended for a single app instance; deployments with multiple instances should use shared persistent storage or a centralized database.
+
 ### IIS deployment action
 
 The deployment workflow uses [`rasmusbuchholdt/simply-web-deploy`](https://github.com/rasmusbuchholdt/simply-web-deploy) to publish the web app to IIS through Microsoft Web Deploy. It is a small composite action that wraps `msdeploy` and manages stopping and starting the IIS application pool, avoiding a custom deployment implementation in this repository.
