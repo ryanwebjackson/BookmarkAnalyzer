@@ -12,16 +12,12 @@ namespace BookmarkImportClient.Web.UAT;
 [TestFixture]
 public sealed class ConsentUATTests : PageTest
 {
-    private const string BaseUrl = "https://localhost:5001"; // change to match your other UAT tests
-
-    public override BrowserNewContextOptions ContextOptions()
-    {
-        return new BrowserNewContextOptions
+    public override BrowserNewContextOptions ContextOptions() =>
+        new BrowserNewContextOptions
         {
-            BaseURL = BaseUrl,
+            BaseURL = AppFixture.BaseUrl,
             IgnoreHTTPSErrors = true
         };
-    }
 
     [Test]
     public async Task UAT01_Footer_Shows_NotConsented_State()
@@ -89,7 +85,7 @@ public sealed class ConsentUATTests : PageTest
     {
         var context = await Browser.NewContextAsync(new BrowserNewContextOptions
         {
-            BaseURL = BaseUrl,
+            BaseURL = AppFixture.BaseUrl,
             IgnoreHTTPSErrors = true,
             JavaScriptEnabled = false
         });
@@ -130,9 +126,8 @@ public sealed class ConsentUATTests : PageTest
         var cookieHeader = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
 
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
-        // Accept self-signed dev cert like Playwright does with IgnoreHTTPSErrors
         handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
-        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(BaseUrl) };
+        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(AppFixture.BaseUrl) };
         http.DefaultRequestHeaders.Add("Cookie", cookieHeader);
 
         var content = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -162,7 +157,7 @@ public sealed class ConsentUATTests : PageTest
     {
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
         handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
-        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(BaseUrl) };
+        using var http = new HttpClient(handler) { BaseAddress = new System.Uri(AppFixture.BaseUrl) };
 
         var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
