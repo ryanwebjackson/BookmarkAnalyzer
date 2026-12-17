@@ -57,7 +57,7 @@ namespace BookmarkImportClient.Web.UAT
             await Page.GotoAsync("/");
             await Expect(Page.Locator("#cookieConsent")).ToBeVisibleAsync();
             await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
-            await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ClickAsync();
+            await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
             await Expect(Page.Locator("#cookieConsent")).ToBeHiddenAsync();
             Assert.That(
                 await Page.EvaluateAsync<bool>("() => document.cookie.includes('.AspNet.Consent=yes')"),
@@ -73,7 +73,6 @@ namespace BookmarkImportClient.Web.UAT
             await Page.ClickAsync("input[type=submit]");
 
             await Expect(Page).ToHaveURLAsync(new Regex("/Analyze$"));
-            // FIX 1: updated for BookmarkAnalyzer rebrand
             await Expect(Page).ToHaveTitleAsync("Bookmark Analysis - BookmarkAnalyzer");
             await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Bookmark Analysis" })).ToBeVisibleAsync();
             await Expect(Page.Locator("#file-size"))
@@ -82,7 +81,6 @@ namespace BookmarkImportClient.Web.UAT
             await Expect(Page.Locator("#link-count")).ToHaveTextAsync("3");
             await Expect(Page.Locator("#earliest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:40Z");
             await Expect(Page.Locator("#latest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:42Z");
-            // FIX 2: brand link is now BookmarkAnalyzer, not BookmarkImportClient.Web
             await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkAnalyzer" }))
                 .ToBeVisibleAsync();
         }
@@ -111,8 +109,6 @@ namespace BookmarkImportClient.Web.UAT
             await Page.GotoAsync("/");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
 
-            // FIX 3: Exact = true stops "BookmarkAnalyzer" (brand link)
-            // from also matching "Analyze"
             await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze", Exact = true }).ClickAsync();
 
             await Expect(Page.Locator("#no-upload"))
