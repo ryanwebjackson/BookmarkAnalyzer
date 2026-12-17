@@ -109,7 +109,8 @@ namespace BookmarkImportClient.Web.UAT
             await Page.GotoAsync("/");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
 
-            await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze", Exact = true }).ClickAsync();
+            await Page.Locator("#main-navbar")
+                .GetByRole(AriaRole.Link, new() { Name = "Analyze", Exact = true }).ClickAsync();
 
             await Expect(Page.Locator("#no-upload"))
                 .ToContainTextAsync("Upload a bookmark export to see its analysis.");
