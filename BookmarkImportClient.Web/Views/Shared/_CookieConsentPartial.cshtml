@@ -16,7 +16,9 @@
             <a asp-controller="Home" asp-action="Privacy">Privacy details</a>
         </p>
         <form asp-controller="Consent" asp-action="Accept" asp-route-returnUrl="@consentReturnUrl" method="post" class="form-inline">
-            <button type="submit" class="btn btn-primary" aria-label="Accept the session cookie">Accept the session cookie</button>
+            <button type="submit" class="btn btn-primary"
+                    aria-label="Accept the session cookie"
+                    data-cookie-string="@consentFeature.CreateConsentCookie()">Accept the session cookie</button>
         </form>
     </div>
 }
