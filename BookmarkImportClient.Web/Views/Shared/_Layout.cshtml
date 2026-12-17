@@ -10,7 +10,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>@ViewData["Title"] - BookmarkImportClient.Web</title>
+        <title>@ViewData["Title"] - BookmarkAnalyzer</title>
 
         <environment include="Development">
             <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.css" />
@@ -27,19 +27,24 @@
         <nav class="navbar navbar-inverse navbar-fixed-top">
             <div class="container">
                 <div class="navbar-header">
-                    <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                    <button type="button" class="navbar-toggle" data-toggle="collapse"
+                            data-target="#main-navbar" aria-expanded="false" aria-controls="main-navbar">
                         <span class="sr-only">Toggle navigation</span>
                         <span class="icon-bar"></span>
                         <span class="icon-bar"></span>
                         <span class="icon-bar"></span>
                     </button>
-                    <a asp-area="" asp-controller="Home" asp-action="Index" class="navbar-brand">BookmarkImportClient.Web</a>
+                    <a asp-area="" asp-controller="Home" asp-action="Index" class="navbar-brand">BookmarkAnalyzer</a>
                 </div>
-                <div class="navbar-collapse collapse">
+                <div class="navbar-collapse collapse" id="main-navbar">
                     <ul class="nav navbar-nav">
                         <li><a asp-area="" asp-controller="Home" asp-action="Index">Home</a></li>
                         <li><a asp-area="" asp-controller="Home" asp-action="About">About</a></li>
-                        <li><a asp-area="" asp-controller="Diagnostics" asp-action="Index">Diagnostics</a></li>
+                        <li><a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a></li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li><a asp-area="" asp-controller="Diagnostics" asp-action="Index">Diagnostics</a></li>
+                        }
                     </ul>
                     <ul class="nav navbar-nav navbar-right">
                         @if (User.Identity?.IsAuthenticated == true)
@@ -68,23 +73,23 @@
             <hr />
             <footer>
                 <p>BookmarkAnalyzer &copy; 2026, Ryan W. Jackson</p>
-            @if (consentFeature != null)
-{
-    <form asp-controller="Consent" asp-action="@(consentFeature.CanTrack ? "Withdraw" : "Accept")" asp-route-returnUrl="@consentReturnUrl" method="post" class="form-inline">
-        @if (consentFeature.CanTrack)
-        {
-            <span class="text-muted">Session cookie allowed.</span>
-            <button type="submit" class="btn btn-link">Withdraw cookie consent</button>
-        }
-        else
-        {
-            <span class="text-muted">Session cookie not allowed.</span>
-            <button type="submit" class="btn btn-link">Allow session cookie</button>
-        }
-        <a asp-controller="Home" asp-action="Privacy">Privacy details</a>
-    </form>
-}
-</footer>
+                @if (consentFeature != null)
+                {
+                    <form asp-controller="Consent" asp-action="@(consentFeature.CanTrack ? "Withdraw" : "Accept")" asp-route-returnUrl="@consentReturnUrl" method="post" class="form-inline">
+                        @if (consentFeature.CanTrack)
+                        {
+                            <span class="text-muted">Session cookie allowed.</span>
+                            <button type="submit" class="btn btn-link">Withdraw cookie consent</button>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Session cookie not allowed.</span>
+                            <button type="submit" class="btn btn-link">Allow session cookie</button>
+                        }
+                        <a asp-controller="Home" asp-action="Privacy">Privacy details</a>
+                    </form>
+                }
+            </footer>
         </div>
 
         <environment include="Development">
