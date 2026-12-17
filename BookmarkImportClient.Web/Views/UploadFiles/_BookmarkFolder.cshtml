@@ -3,7 +3,6 @@
 @using System.Reflection
 
 @{
-    // Dump all scalar properties so we can see the REAL names in the browser
     var props = Model.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
         .Where(p => p.GetIndexParameters().Length == 0)
         .ToList();
@@ -30,7 +29,7 @@
     <div class="card-body">
         @foreach (var listProp in childLists)
         {
-            var items = (p.GetValue(Model) as IEnumerable)?.Cast<object>().ToList();
+            var items = (listProp.GetValue(Model) as IEnumerable)?.Cast<object>().ToList();
             if (items is null || items.Count == 0) { continue; }
 
             <h6>@listProp.Name (@items.Count)</h6>
