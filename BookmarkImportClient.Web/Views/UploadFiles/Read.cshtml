@@ -1,5 +1,4 @@
 @model BookmarkImportClient.Web.Models.UploadedBookmarkData
-@using BookmarksManager
 @{
     ViewData["Title"] = "Uploaded Bookmarks";
 }
@@ -11,7 +10,9 @@
     <div class="alert alert-warning" role="alert">
         No uploaded bookmarks found for this session. Please upload a file first.
     </div>
-    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Upload Bookmarks</a>
+    <p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Upload Bookmarks</a>
+    </p>
 }
 else
 {
@@ -25,8 +26,8 @@ else
         <dt class="col-sm-3">Uploaded At (UTC)</dt>
         <dd class="col-sm-9">@Model.UploadedAtUtc.ToString("u")</dd>
 
-        <dt class="col-sm-3">Total Bookmarks</dt>
-        <dd class="col-sm-9">@Model.Analysis.TotalBookmarks</dd>
+        <dt class="col-sm-3">Folders in Upload</dt>
+        <dd class="col-sm-9">@Model.BookmarkFiles.Count</dd>
     </dl>
 
     <h2>Bookmarks</h2>
@@ -47,4 +48,4 @@ else
         <a asp-controller="Analyze" asp-action="Index" class="btn btn-secondary">Back to Analyze</a>
         <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Upload Another File</a>
     </p>
-          }
+}
