@@ -1,4 +1,4 @@
-﻿using System.Threading.Tasks;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using BookmarkImportClient.Web.Models;
@@ -38,7 +38,9 @@ namespace FileUploadSample.Controllers
                 UploadedAtUtc = upload.UploadedAtUtc,
                 LinkCount = upload.Analysis.LinkCount,
                 EarliestBookmarkDate = upload.Analysis.EarliestBookmarkDate,
-                LatestBookmarkDate = upload.Analysis.LatestBookmarkDate
+                LatestBookmarkDate = upload.Analysis.LatestBookmarkDate,
+                DuplicateGroups = upload.Analysis.DuplicateGroups,
+                DuplicateCount = upload.Analysis.DuplicateCount
             });
         }
     }
