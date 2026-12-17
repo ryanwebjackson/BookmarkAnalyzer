@@ -4,4 +4,7 @@
 
 <h1>Consent Required</h1>
 <p id="consent-required">Accept the session cookie using the notice above before uploading bookmarks. Then return to the upload page and select your file again.</p>
-<p><a asp-controller="Home" asp-action="Index">Return to upload</a></p>
+<form asp-controller="Consent" asp-action="Accept" asp-route-returnUrl="/" method="post">
+    <button type="submit" class="btn btn-primary">Allow session cookie and return to upload</button>
+    <a asp-controller="Home" asp-action="Privacy" class="btn btn-link">Privacy details</a>
+</form>

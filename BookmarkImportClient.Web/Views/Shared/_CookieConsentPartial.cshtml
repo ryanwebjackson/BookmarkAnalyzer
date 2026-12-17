@@ -1,42 +1,24 @@
-﻿@using Microsoft.AspNetCore.Http.Features
-
+@using Microsoft.AspNetCore.Http.Features
 @{
-    var consentFeature = Context.Features.Get<ITrackingConsentFeature>
-    ();
-    var showBanner = !consentFeature?.CanTrack ?? false;
-    var cookieString = consentFeature?.CreateConsentCookie();
-    }
+    var consentFeature = Context.Features.Get<ITrackingConsentFeature>();
+    var consentReturnUrl = Context.Request.Method == "GET"
+        ? Context.Request.Path.Value + Context.Request.QueryString.Value
+        : "/";
+}
 
-    @if (showBanner)
-    {
-    <nav id="cookieConsent" class="navbar navbar-default navbar-fixed-top" role="alert">
-        <div class="container">
-            <div class="navbar-header">
-                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#cookieConsent .navbar-collapse">
-                    <span class="sr-only">Toggle cookie consent banner</span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                </button>
-                <span class="navbar-brand"><span class="glyphicon glyphicon-info-sign" aria-hidden="true"></span></span>
-            </div>
-            <div class="collapse navbar-collapse">
-                <p class="navbar-text">
-                    Accept the temporary session cookie to upload bookmarks and view their analysis. It keeps your latest results available for up to 30 minutes. No tracking or advertising cookies are used.
-                </p>
-                <div class="navbar-right">
-                    <a asp-controller="Home" asp-action="Privacy" class="btn btn-info navbar-btn">Privacy details</a>
-                    <button type="button" class="btn btn-default navbar-btn" data-cookie-string="@cookieString" aria-label="Accept the session cookie">Accept</button>
-                </div>
-            </div>
-        </div>
-    </nav>
-    <script>
-        (function () {
-            document.querySelector("#cookieConsent button[data-cookie-string]").addEventListener("click", function (el) {
-                document.cookie = el.target.dataset.cookieString;
-                document.querySelector("#cookieConsent").classList.add("hidden");
-            }, false);
-        })();
-    </script>
-    }
+@if (consentFeature != null && !consentFeature.CanTrack)
+{
+    <div id="cookieConsent" class="alert alert-info" role="alert">
+        <p>
+            Accept the temporary session cookie to upload bookmarks and view their analysis.
+            It keeps your latest results available for up to 30 minutes.
+            No tracking or advertising cookies are used.
+            <a asp-controller="Home" asp-action="Privacy">Privacy details</a>
+        </p>
+        <form asp-controller="Consent" asp-action="Accept" asp-route-returnUrl="@consentReturnUrl" method="post" class="form-inline">
+            <button type="submit" class="btn btn-primary"
+                    aria-label="Accept the session cookie"
+                    data-cookie-string="@consentFeature.CreateConsentCookie()">Accept the session cookie</button>
+        </form>
+    </div>
+}

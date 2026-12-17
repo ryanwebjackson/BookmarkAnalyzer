@@ -1,3 +1,10 @@
+@using Microsoft.AspNetCore.Http.Features
+@{
+    var consentFeature = Context.Features.Get<ITrackingConsentFeature>();
+    var consentReturnUrl = Context.Request.Method == "GET"
+        ? Context.Request.Path.Value + Context.Request.QueryString.Value
+        : "/";
+}
 <!DOCTYPE html>
 <html>
     <head>
@@ -60,8 +67,24 @@
             @RenderBody()
             <hr />
             <footer>
-                <p>&copy; 2018 - BookmarkImportClient.Web</p>
-            </footer>
+                <p>BookmarkAnalyzer &copy; 2026, Ryan W. Jackson</p>
+            @if (consentFeature != null)
+{
+    <form asp-controller="Consent" asp-action="@(consentFeature.CanTrack ? "Withdraw" : "Accept")" asp-route-returnUrl="@consentReturnUrl" method="post" class="form-inline">
+        @if (consentFeature.CanTrack)
+        {
+            <span class="text-muted">Session cookie allowed.</span>
+            <button type="submit" class="btn btn-link">Withdraw cookie consent</button>
+        }
+        else
+        {
+            <span class="text-muted">Session cookie not allowed.</span>
+            <button type="submit" class="btn btn-link">Allow session cookie</button>
+        }
+        <a asp-controller="Home" asp-action="Privacy">Privacy details</a>
+    </form>
+}
+</footer>
         </div>
 
         <environment include="Development">
