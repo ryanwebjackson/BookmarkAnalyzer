@@ -73,16 +73,15 @@ public sealed class ConsentUATTests : PageTest
     {
         // /UploadFiles/ConsentRequired requires login, so it redirects to
         // /Account/Login?returnUrl=... where the consent alert is shown.
-        // There is no "Consent Required" heading - the alert is the UI.
         await Page.GotoAsync("/UploadFiles/ConsentRequired");
 
         await Expect(Page.GetByText("Accept the temporary session cookie")).ToBeVisibleAsync();
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
 
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
+        // Scope to the alert - there are two Accept/Allow buttons on the page (alert + footer)
+        var alertAccept = Page.Locator("[role='alert'] button[type='submit']");
+        await Expect(alertAccept).ToBeVisibleAsync();
+        await alertAccept.ClickAsync();
 
-        // After accepting, consent is granted, even though we are still on Login
-        // because /UploadFiles/ConsentRequired requires auth
         await Expect(Page.GetByText("Session cookie allowed.")).ToBeVisibleAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(@"Account/Login\?ReturnUrl=.*ConsentRequired"));
     }
