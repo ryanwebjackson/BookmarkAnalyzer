@@ -1,0 +1,60 @@
+@model BookmarksManager.BookmarkFolder
+@using System.Collections
+@using System.Reflection
+
+@{
+    var props = Model.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Where(p => p.GetIndexParameters().Length == 0)
+        .ToList();
+
+    var scalarProps = props.Where(p =>
+        p.PropertyType == typeof(string)
+        || p.PropertyType.IsValueType
+        || p.PropertyType == typeof(DateTimeOffset)
+        || p.PropertyType == typeof(DateTime)).ToList();
+
+    var childLists = props.Where(p =>
+        typeof(IEnumerable).IsAssignableFrom(p.PropertyType)
+        && p.PropertyType != typeof(string)).ToList();
+}
+
+<div class="card mb-3">
+    <div class="card-header">
+        <strong>Folder</strong>
+        @foreach (var p in scalarProps)
+        {
+            <span class="badge bg-secondary ms-1">@p.Name: @(p.GetValue(Model) ?? "(null)")</span>
+        }
+    </div>
+    <div class="card-body">
+        @foreach (var listProp in childLists)
+        {
+            var items = (listProp.GetValue(Model) as IEnumerable)?.Cast<object>().ToList();
+            if (items is null || items.Count == 0) { continue; }
+
+            <h6>@listProp.Name (@items.Count)</h6>
+            foreach (var item in items)
+            {
+                if (item is BookmarksManager.BookmarkFolder subFolder)
+                {
+                    @await Html.PartialAsync("_BookmarkFolder", subFolder)
+                }
+                else
+                {
+                    <div class="border p-2 mb-1">
+                        @foreach (var sp in item.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                        {
+                            if (sp.GetIndexParameters().Length > 0) { continue; }
+                            <div><strong>@sp.Name:</strong> @(sp.GetValue(item) ?? "(null)")</div>
+                        }
+                    </div>
+                }
+            }
+        }
+
+        @if (childLists.Count == 0)
+        {
+            <p class="text-muted mb-0">No child lists found via reflection. Paste the F12 output for BookmarkFolder and I'll make this typed.</p>
+        }
+    </div>
+</div>

@@ -69,5 +69,32 @@ namespace FileUploadSample.Controllers
 
             return RedirectToAction("Index", "Analyze");
         }
+
+        [HttpGet("UploadFiles/Data")]
+public async Task<IActionResult> Get()
+{
+    // 1. Read the SAME key that Post() saved — do NOT generate a new Guid here
+    var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+    if (string.IsNullOrEmpty(sessionUploadKey))
+    {
+        // No upload yet in this session
+        return RedirectToAction("Index", "Home");
+        // Or if this is for your Read page: return View("NoData");
+    }
+
+    // 2. Load with that key
+    var data = await _bookmarkStore.GetAsync(sessionUploadKey, HttpContext.RequestAborted);
+    if (data is null)
+    {
+        // Key exists but store has expired / been cleared (e.g. 30-min session expiry)
+        return View("NoData");
+        // Or: return NotFound("No uploaded bookmarks found for this session.");
+    }
+
+    // 3. Use it the same way Analyze does
+    return View("Read", data);
+    // Or for debugging / API: return Json(data);
+}
+        
     }
 }
