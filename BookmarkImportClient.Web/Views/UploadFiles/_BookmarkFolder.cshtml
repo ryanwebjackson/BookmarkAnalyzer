@@ -1,51 +1,61 @@
 @model BookmarksManager.BookmarkFolder
+@using System.Collections
+@using System.Reflection
 
-@* 
-  TODO: Verify these property names with F12 on BookmarkFolder.
-  If yours are different (e.g. Title vs Name, Children vs Folders/Bookmarks),
-  rename them here — everything else stays the same.
-*@
+@{
+    // Dump all scalar properties so we can see the REAL names in the browser
+    var props = Model.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Where(p => p.GetIndexParameters().Length == 0)
+        .ToList();
+
+    var scalarProps = props.Where(p =>
+        p.PropertyType == typeof(string)
+        || p.PropertyType.IsValueType
+        || p.PropertyType == typeof(DateTimeOffset)
+        || p.PropertyType == typeof(DateTime)).ToList();
+
+    var childLists = props.Where(p =>
+        typeof(IEnumerable).IsAssignableFrom(p.PropertyType)
+        && p.PropertyType != typeof(string)).ToList();
+}
 
 <div class="card mb-3">
     <div class="card-header">
-        <strong>@Model.Name</strong>
+        <strong>Folder</strong>
+        @foreach (var p in scalarProps)
+        {
+            <span class="badge bg-secondary ms-1">@p.Name: @(p.GetValue(Model) ?? "(null)")</span>
+        }
     </div>
     <div class="card-body">
-        @if (Model.Bookmarks is { Count: > 0 })
+        @foreach (var listProp in childLists)
         {
-            <table class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Title</th>
-                        <th>Url</th>
-                        <th>Date Added</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var b in Model.Bookmarks)
-                    {
-                        <tr>
-                            <td>@b.Title</td>
-                            <td><a href="@b.Url" target="_blank" rel="noopener">@b.Url</a></td>
-                            <td>@b.DateAdded</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
+            var items = (p.GetValue(Model) as IEnumerable)?.Cast<object>().ToList();
+            if (items is null || items.Count == 0) { continue; }
 
-        @if (Model.Folders is { Count: > 0 })
-        {
-            foreach (var sub in Model.Folders)
+            <h6>@listProp.Name (@items.Count)</h6>
+            foreach (var item in items)
             {
-                @await Html.PartialAsync("_BookmarkFolder", sub)
+                if (item is BookmarksManager.BookmarkFolder subFolder)
+                {
+                    @await Html.PartialAsync("_BookmarkFolder", subFolder)
+                }
+                else
+                {
+                    <div class="border p-2 mb-1">
+                        @foreach (var sp in item.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                        {
+                            if (sp.GetIndexParameters().Length > 0) { continue; }
+                            <div><strong>@sp.Name:</strong> @(sp.GetValue(item) ?? "(null)")</div>
+                        }
+                    </div>
+                }
             }
         }
 
-        @if ((Model.Bookmarks is null || Model.Bookmarks.Count == 0)
-            && (Model.Folders is null || Model.Folders.Count == 0))
+        @if (childLists.Count == 0)
         {
-            <p class="text-muted mb-0">Empty folder.</p>
+            <p class="text-muted mb-0">No child lists found via reflection. Paste the F12 output for BookmarkFolder and I'll make this typed.</p>
         }
     </div>
 </div>
