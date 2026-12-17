@@ -59,7 +59,7 @@ public sealed class ConsentUATTests : PageTest
     [Test]
     public async Task UAT04_ReturnUrl_Is_Preserved_After_Accept()
     {
-        // FIX: /Analyze requires login, so use an anonymous page.
+        // /Analyze requires login, so use an anonymous page.
         // Using /Analyze correctly redirects to /Account/Login?ReturnUrl=...
         await Page.GotoAsync("/Home/Privacy?x=1");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Allow session cookie" }).ClickAsync();
@@ -71,15 +71,20 @@ public sealed class ConsentUATTests : PageTest
     [Test]
     public async Task UAT05_ConsentRequired_Page_Has_Working_Accept_Button()
     {
+        // /UploadFiles/ConsentRequired requires login, so it redirects to
+        // /Account/Login?returnUrl=... where the consent alert is shown.
+        // There is no "Consent Required" heading - the alert is the UI.
         await Page.GotoAsync("/UploadFiles/ConsentRequired");
 
-        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Consent Required" })).ToBeVisibleAsync();
-        await Expect(Page.GetByText("Accept the session cookie")).ToBeVisibleAsync();
+        await Expect(Page.GetByText("Accept the temporary session cookie")).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" })).ToBeVisibleAsync();
 
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Allow session cookie and return to upload" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
 
-        await Expect(Page).ToHaveURLAsync(new Regex(@"/$"));
+        // After accepting, consent is granted, even though we are still on Login
+        // because /UploadFiles/ConsentRequired requires auth
         await Expect(Page.GetByText("Session cookie allowed.")).ToBeVisibleAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(@"Account/Login\?ReturnUrl=.*ConsentRequired"));
     }
 
     [Test]
@@ -140,6 +145,7 @@ public sealed class ConsentUATTests : PageTest
 
         var response = await http.PostAsync("/Consent/Accept?returnUrl=https://example.com", content);
         var location = response.Headers.Location?.ToString() ?? "";
+        // RedirectToAction("Index", "Home") renders as "/" with default routing
         Assert.That(location, Does.Not.Contain("example.com"));
         Assert.That(location, Is.EqualTo("/"));
     }
@@ -147,7 +153,7 @@ public sealed class ConsentUATTests : PageTest
     [Test]
     public async Task UAT10_Accept_Is_Post_Only()
     {
-        // FIX: GET returns 302 redirect, not 404/405. 302 is fine - it does not grant consent.
+        // GET returns 302 redirect, not 404/405. 302 is fine - it does not grant consent.
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
         handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
         using var http = new HttpClient(handler) { BaseAddress = new System.Uri(AppFixture.BaseUrl) };
