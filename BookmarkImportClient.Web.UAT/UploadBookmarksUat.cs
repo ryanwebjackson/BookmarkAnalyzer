@@ -80,60 +80,9 @@ public class UploadBookmarksUat : PageTest
         await Page.SetInputFilesAsync("input[type='file']", filePath);
         await Page.GetByRole(AriaRole.Button, new() { Name = "Upload" }).ClickAsync();
 
-        await Expect(Page.Locator("text=consent", new LocatorLocatorOptions { }))
+        // FIXED: no options object needed for Page.Locator()
+        await Expect(Page.Locator("text=consent"))
             .ToBeVisibleAsync();
     }
 
     // --- Helpers ---
-
-    private async Task AcceptConsentIfPresentAsync()
-    {
-        var acceptButton = Page.GetByRole(AriaRole.Button, new() { Name = "Allow session cookie" });
-        if (await acceptButton.CountAsync() > 0)
-        {
-            await acceptButton.First.ClickAsync();
-        }
-    }
-
-    private async Task SignInIfNeededAsync()
-    {
-        // Already signed in?
-        if (await Page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).CountAsync() > 0)
-        {
-            return;
-        }
-
-        var signInLink = Page.GetByRole(AriaRole.Link, new() { Name = "Sign in", Exact = true });
-        if (await signInLink.CountAsync() == 0)
-        {
-            return;
-        }
-
-        await signInLink.ClickAsync();
-
-        await Page.GetByLabel("Email").FillAsync(TestEmail);
-        await Page.GetByLabel("Password").FillAsync(TestPassword);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-    }
-
-    private static string CreateBookmarksFile()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"bookmarks-{Guid.NewGuid():N}.html");
-
-        // Minimal Netscape bookmark export with 3 links
-        var html = """
-            <!DOCTYPE NETSCAPE-Bookmark-file-1>
-            <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-            <TITLE>Bookmarks</TITLE>
-            <H1>Bookmarks</H1>
-            <DL><p>
-                <DT><A HREF="https://example.com/1" ADD_DATE="1599992800">Example 1</A>
-                <DT><A HREF="https://example.com/2" ADD_DATE="1599992801">Example 2</A>
-                <DT><A HREF="https://example.com/3" ADD_DATE="1599992802">Example 3</A>
-            </DL><p>
-            """;
-
-        File.WriteAllText(path, html);
-        return path;
-    }
-}
