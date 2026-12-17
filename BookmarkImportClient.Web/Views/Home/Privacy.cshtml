@@ -4,6 +4,6 @@
 
 <h1>Privacy</h1>
 <p>BookmarkAnalyzer processes browser bookmark files that you choose to upload. Bookmark files can contain a record of your browsing activity, so only upload files you are comfortable sharing with this application.</p>
-<p>Sign-in and registration use local email-and-password accounts. Account credentials are stored in the application's SQLite Identity database; passwords are stored as salted, one-way hashes by ASP.NET Core Identity. The authentication cookie is essential and is used only to keep you signed in.</p>
-<p>To upload bookmarks and view their analysis, you must accept a session cookie. The cookie lets the app associate your latest analysis with your browser; it is not marked essential and is not set before you consent. Depending on the application's configured bookmark store, parsed bookmark data is kept in server memory or stored in SQL Server. In either mode, upload data expires after 30 minutes.</p>
+<p>Sign-in and registration use local email-and-password accounts. An essential authentication cookie is used only to keep you signed in.</p>
+<p>To upload bookmarks and view their analysis, you must accept a session cookie. The cookie lets the app associate your latest analysis with your browser; it is not marked essential and is not set before you consent. Your uploaded bookmark data is kept only temporarily and expires after 30 minutes.</p>
 <p>The app also stores a cookie recording your consent choice. Neither cookie is used for tracking or advertising, and no analytics or advertising cookies are configured.</p>

@@ -73,7 +73,7 @@ namespace BookmarkImportClient.Web.UAT
             await Page.ClickAsync("input[type=submit]");
 
             await Expect(Page).ToHaveURLAsync(new Regex("/Analyze$"));
-            await Expect(Page).ToHaveTitleAsync("Bookmark Analysis - BookmarkImportClient.Web");
+            await Expect(Page).ToHaveTitleAsync("Bookmark Analysis - BookmarkAnalyzer");
             await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Bookmark Analysis" })).ToBeVisibleAsync();
             await Expect(Page.Locator("#file-size"))
                 .ToHaveTextAsync($"{Encoding.UTF8.GetByteCount(BookmarksHtml)} bytes");
@@ -81,7 +81,7 @@ namespace BookmarkImportClient.Web.UAT
             await Expect(Page.Locator("#link-count")).ToHaveTextAsync("3");
             await Expect(Page.Locator("#earliest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:40Z");
             await Expect(Page.Locator("#latest-bookmark-date")).ToHaveTextAsync("2020-09-13 12:26:42Z");
-            await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkImportClient.Web" }))
+            await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "BookmarkAnalyzer" }))
                 .ToBeVisibleAsync();
         }
 
@@ -109,7 +109,7 @@ namespace BookmarkImportClient.Web.UAT
             await Page.GotoAsync("/");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Accept the session cookie" }).ClickAsync();
 
-            await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze" }).ClickAsync();
+            await Page.GetByRole(AriaRole.Link, new() { Name = "Analyze", Exact = true }).ClickAsync();
 
             await Expect(Page.Locator("#no-upload"))
                 .ToContainTextAsync("Upload a bookmark export to see its analysis.");
