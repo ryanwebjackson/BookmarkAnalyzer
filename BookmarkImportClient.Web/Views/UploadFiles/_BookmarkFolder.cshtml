@@ -1,0 +1,51 @@
+@model BookmarksManager.BookmarkFolder
+
+@* 
+  TODO: Verify these property names with F12 on BookmarkFolder.
+  If yours are different (e.g. Title vs Name, Children vs Folders/Bookmarks),
+  rename them here — everything else stays the same.
+*@
+
+<div class="card mb-3">
+    <div class="card-header">
+        <strong>@Model.Name</strong>
+    </div>
+    <div class="card-body">
+        @if (Model.Bookmarks is { Count: > 0 })
+        {
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Url</th>
+                        <th>Date Added</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Bookmarks)
+                    {
+                        <tr>
+                            <td>@b.Title</td>
+                            <td><a href="@b.Url" target="_blank" rel="noopener">@b.Url</a></td>
+                            <td>@b.DateAdded</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (Model.Folders is { Count: > 0 })
+        {
+            foreach (var sub in Model.Folders)
+            {
+                @await Html.PartialAsync("_BookmarkFolder", sub)
+            }
+        }
+
+        @if ((Model.Bookmarks is null || Model.Bookmarks.Count == 0)
+            && (Model.Folders is null || Model.Folders.Count == 0))
+        {
+            <p class="text-muted mb-0">Empty folder.</p>
+        }
+    </div>
+</div>
