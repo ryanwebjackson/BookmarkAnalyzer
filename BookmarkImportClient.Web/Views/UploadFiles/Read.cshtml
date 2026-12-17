@@ -1,0 +1,50 @@
+@model BookmarkImportClient.Web.Models.UploadedBookmarkData
+@using BookmarksManager
+@{
+    ViewData["Title"] = "Uploaded Bookmarks";
+}
+
+<h1>Uploaded Bookmarks</h1>
+
+@if (Model is null)
+{
+    <div class="alert alert-warning" role="alert">
+        No uploaded bookmarks found for this session. Please upload a file first.
+    </div>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Upload Bookmarks</a>
+}
+else
+{
+    <dl class="row">
+        <dt class="col-sm-3">File(s)</dt>
+        <dd class="col-sm-9">@Model.FileNames</dd>
+
+        <dt class="col-sm-3">File Size</dt>
+        <dd class="col-sm-9">@Model.FileSize bytes</dd>
+
+        <dt class="col-sm-3">Uploaded At (UTC)</dt>
+        <dd class="col-sm-9">@Model.UploadedAtUtc.ToString("u")</dd>
+
+        <dt class="col-sm-3">Total Bookmarks</dt>
+        <dd class="col-sm-9">@Model.Analysis.TotalBookmarks</dd>
+    </dl>
+
+    <h2>Bookmarks</h2>
+
+    @if (Model.BookmarkFiles is null || Model.BookmarkFiles.Count == 0)
+    {
+        <p id="no-upload">No bookmarks found in the uploaded file(s).</p>
+    }
+    else
+    {
+        foreach (var folder in Model.BookmarkFiles)
+        {
+            @await Html.PartialAsync("_BookmarkFolder", folder)
+        }
+    }
+
+    <p class="mt-3">
+        <a asp-controller="Analyze" asp-action="Index" class="btn btn-secondary">Back to Analyze</a>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Upload Another File</a>
+    </p>
+          }
