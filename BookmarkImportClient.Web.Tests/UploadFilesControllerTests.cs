@@ -59,7 +59,6 @@ namespace BookmarkImportClient.Web.Tests
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
-                new BookmarkAnalysisService(),
                 store)
             {
                 ControllerContext = new ControllerContext
@@ -82,7 +81,7 @@ namespace BookmarkImportClient.Web.Tests
 
             Assert.That(result, Is.TypeOf<RedirectToActionResult>());
             Assert.That(data.FileSize, Is.EqualTo(file.Length));
-            Assert.That(data.Analysis.LinkCount, Is.EqualTo(3));
+            Assert.That(new BookmarkAnalysisService().Analyze(data.BookmarkFiles).LinkCount, Is.EqualTo(3));
         }
 
         [Test]
@@ -95,7 +94,7 @@ namespace BookmarkImportClient.Web.Tests
 
             Assert.That(result, Is.TypeOf<RedirectToActionResult>());
             Assert.That(data.FileSize, Is.EqualTo(flat.Length + nested.Length));
-            Assert.That(data.Analysis.LinkCount, Is.EqualTo(6));
+            Assert.That(new BookmarkAnalysisService().Analyze(data.BookmarkFiles).LinkCount, Is.EqualTo(6));
         }
 
         [Test]
