@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Models;
 using BookmarksManager;
 using Microsoft.Data.SqlClient;
@@ -50,16 +49,11 @@ namespace BookmarkImportClient.Web.Services
                     FileSize = @FileSize,
                     UploadedAtUtc = @UploadedAtUtc,
                     BookmarkFilesJson = @BookmarkFilesJson,
-                    LinkCount = @LinkCount,
-                    EarliestBookmarkDate = @EarliestBookmarkDate,
-                    LatestBookmarkDate = @LatestBookmarkDate,
                     ExpiresAtUtc = @ExpiresAtUtc
                 WHEN NOT MATCHED THEN INSERT (
-                    UploadId, FileNames, FileSize, UploadedAtUtc, BookmarkFilesJson,
-                    LinkCount, EarliestBookmarkDate, LatestBookmarkDate, ExpiresAtUtc
+                    UploadId, FileNames, FileSize, UploadedAtUtc, BookmarkFilesJson, ExpiresAtUtc
                 ) VALUES (
-                    @UploadId, @FileNames, @FileSize, @UploadedAtUtc, @BookmarkFilesJson,
-                    @LinkCount, @EarliestBookmarkDate, @LatestBookmarkDate, @ExpiresAtUtc
+                    @UploadId, @FileNames, @FileSize, @UploadedAtUtc, @BookmarkFilesJson, @ExpiresAtUtc
                 );
 
                 DELETE FROM dbo.BookmarkUploadData
@@ -70,9 +64,6 @@ namespace BookmarkImportClient.Web.Services
             AddStringParameter(command, "@BookmarkFilesJson", bookmarkFiles, -1);
             command.Parameters.Add("@FileSize", SqlDbType.BigInt).Value = data.FileSize;
             command.Parameters.Add("@UploadedAtUtc", SqlDbType.DateTimeOffset).Value = data.UploadedAtUtc;
-            command.Parameters.Add("@LinkCount", SqlDbType.Int).Value = data.Analysis.LinkCount;
-            AddNullableDateParameter(command, "@EarliestBookmarkDate", data.Analysis.EarliestBookmarkDate);
-            AddNullableDateParameter(command, "@LatestBookmarkDate", data.Analysis.LatestBookmarkDate);
             command.Parameters.Add("@ExpiresAtUtc", SqlDbType.DateTimeOffset).Value =
                 DateTimeOffset.UtcNow.Add(CacheLifetime);
 
@@ -94,8 +85,7 @@ namespace BookmarkImportClient.Web.Services
                 DELETE FROM dbo.BookmarkUploadData
                 WHERE ExpiresAtUtc <= TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00');
 
-                SELECT FileNames, FileSize, UploadedAtUtc, BookmarkFilesJson, LinkCount,
-                       EarliestBookmarkDate, LatestBookmarkDate
+                SELECT FileNames, FileSize, UploadedAtUtc, BookmarkFilesJson
                 FROM dbo.BookmarkUploadData
                 WHERE UploadId = @UploadId
                   AND ExpiresAtUtc > TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00');
@@ -120,13 +110,7 @@ namespace BookmarkImportClient.Web.Services
                 UploadedAtUtc = reader.GetFieldValue<DateTimeOffset>(2),
                 BookmarkFiles = bookmarkFileHtml
                     .Select(html => new NetscapeBookmarksReader().Read(html))
-                    .ToArray(),
-                Analysis = new BookmarkAnalysisResult
-                {
-                    LinkCount = reader.GetInt32(4),
-                    EarliestBookmarkDate = ReadNullableDate(reader, 5),
-                    LatestBookmarkDate = ReadNullableDate(reader, 6)
-                }
+                    .ToArray()
             };
         }
 
@@ -141,13 +125,5 @@ namespace BookmarkImportClient.Web.Services
         {
             command.Parameters.Add(name, SqlDbType.NVarChar, size).Value = value;
         }
-
-        private static void AddNullableDateParameter(SqlCommand command, string name, DateTime? value)
-        {
-            command.Parameters.Add(name, SqlDbType.DateTime2).Value = value ?? (object)DBNull.Value;
-        }
-
-        private static DateTime? ReadNullableDate(SqlDataReader reader, int ordinal) =>
-            reader.IsDBNull(ordinal) ? null : reader.GetDateTime(ordinal);
     }
 }
