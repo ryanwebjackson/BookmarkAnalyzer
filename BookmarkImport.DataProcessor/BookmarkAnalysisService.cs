@@ -28,7 +28,7 @@ namespace BookmarkDataProcessor
             };
         }
 
-        private static List<DuplicateGroup> FindDuplicates(IEnumerable<BookmarkLink> links)
+        private static List<DuplicateGroup> FindDuplicates(List<BookmarkLink> links)
         {
             return links
                 .Where(l => !string.IsNullOrWhiteSpace(l.Url))
