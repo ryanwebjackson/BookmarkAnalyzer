@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
@@ -14,16 +14,13 @@ namespace FileUploadSample.Controllers
     public class UploadFilesController : Controller
     {
         private readonly NetscapeBookmarkFileLoader _fileLoader;
-        private readonly BookmarkAnalysisService _analysisService;
         private readonly IUploadedBookmarkStore _bookmarkStore;
 
         public UploadFilesController(
             NetscapeBookmarkFileLoader fileLoader,
-            BookmarkAnalysisService analysisService,
             IUploadedBookmarkStore bookmarkStore)
         {
             _fileLoader = fileLoader;
-            _analysisService = analysisService;
             _bookmarkStore = bookmarkStore;
         }
 
@@ -63,8 +60,7 @@ namespace FileUploadSample.Controllers
                 FileNames = string.Join(", ", uploadedFiles.Select(file => file.FileName)),
                 FileSize = size,
                 UploadedAtUtc = System.DateTimeOffset.UtcNow,
-                BookmarkFiles = bookmarkFiles,
-                Analysis = _analysisService.Analyze(bookmarkFiles)
+                BookmarkFiles = bookmarkFiles
             }, HttpContext.RequestAborted);
 
             return RedirectToAction("Index", "Analyze");
