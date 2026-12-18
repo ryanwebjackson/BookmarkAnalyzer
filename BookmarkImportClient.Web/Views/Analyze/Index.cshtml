@@ -39,6 +39,43 @@ else
             }
         </dd>
     </dl>
+
+    <h2>Duplicates</h2>
+    @if (Model.DuplicateGroups.Count == 0)
+    {
+        <p id="no-duplicates">No duplicate bookmarks found.</p>
+    }
+    else
+    {
+        <p id="duplicate-summary">Found @Model.DuplicateCount duplicate bookmarks in @Model.DuplicateGroups.Count groups.</p>
+        <table class="table" id="duplicate-groups">
+            <thead>
+                <tr>
+                    <th>URL</th>
+                    <th>Count</th>
+                    <th>Titles / Dates</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var group in Model.DuplicateGroups)
+                {
+                    <tr>
+                        <td><a href="@group.DisplayUrl" target="_blank" rel="noopener">@group.DisplayUrl</a></td>
+                        <td>@group.Count</td>
+                        <td>
+                            <ul>
+                                @foreach (var item in group.Items)
+                                {
+                                    <li>@item.Title — @(item.Added?.ToString("u") ?? "No date")</li>
+                                }
+                            </ul>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
     <p>The export's filesystem creation date is not included in browser uploads. The bookmark date range comes from dates recorded in the export.</p>
     <p><a asp-controller="Home" asp-action="Index">Upload another file</a></p>
 }
