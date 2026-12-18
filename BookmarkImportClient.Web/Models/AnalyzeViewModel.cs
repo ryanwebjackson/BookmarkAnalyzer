@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using BookmarkDataProcessor;
 
 namespace BookmarkImportClient.Web.Models
 {
@@ -17,5 +19,9 @@ namespace BookmarkImportClient.Web.Models
         public DateTime? EarliestBookmarkDate { get; init; }
 
         public DateTime? LatestBookmarkDate { get; init; }
+
+        public List<DuplicateGroup> DuplicateGroups { get; init; } = new();
+
+        public int DuplicateCount { get; init; }
     }
 }
