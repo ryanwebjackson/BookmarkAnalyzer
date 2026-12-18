@@ -8,9 +8,6 @@ BEGIN
         FileSize bigint NOT NULL,
         UploadedAtUtc datetimeoffset(7) NOT NULL,
         BookmarkFilesJson nvarchar(max) NOT NULL,
-        LinkCount int NOT NULL,
-        EarliestBookmarkDate datetime2(7) NULL,
-        LatestBookmarkDate datetime2(7) NULL,
         ExpiresAtUtc datetimeoffset(7) NOT NULL
     );
 
