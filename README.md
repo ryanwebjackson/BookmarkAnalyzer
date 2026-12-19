@@ -1,4 +1,8 @@
-![Build status](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/workflows/deploy.yml/badge.svg)
+![badge](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/workflows/deploy.yml/badge.svg)  
+<p style="font-size: 24px;">
+<a href="https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/">Build History</a>
+</p>
+
 
 # BookmarkAnalyzer
 
