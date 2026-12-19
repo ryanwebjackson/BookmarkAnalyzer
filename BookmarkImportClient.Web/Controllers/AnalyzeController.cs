@@ -1,9 +1,9 @@
+using System.Linq;
 using System.Threading.Tasks;
+using BookmarkImportClient.Web.Models;
+using BookmarkImportClient.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using BookmarkImportClient.Web.Models;
-using BookmarkDataProcessor;
-using BookmarkImportClient.Web.Services;
 
 namespace BookmarkImportClient.Web.Controllers
 {
@@ -11,43 +11,72 @@ namespace BookmarkImportClient.Web.Controllers
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
         private readonly BookmarkAnalysisService _analysisService;
+        private readonly BookmarkValidator _validator;
 
-        public AnalyzeController(IUploadedBookmarkStore bookmarkStore, BookmarkAnalysisService analysisService)
+        public AnalyzeController(
+            IUploadedBookmarkStore bookmarkStore,
+            BookmarkAnalysisService analysisService,
+            BookmarkValidator validator)
         {
             _bookmarkStore = bookmarkStore;
             _analysisService = analysisService;
+            _validator = validator;
         }
 
+        [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {
-            var uploadKey = HttpContext.Session.GetString(
-                UploadedBookmarkStore.SessionKey);
-            if (string.IsNullOrEmpty(uploadKey))
+            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            if (string.IsNullOrEmpty(key))
             {
-                return View(new AnalyzeViewModel());
+                return View(new AnalyzeViewModel { HasUpload = false });
             }
 
-            var upload = await _bookmarkStore.GetAsync(uploadKey, HttpContext.RequestAborted);
-            if (upload == null)
+            var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
+            if (upload is null)
             {
-                return View(new AnalyzeViewModel());
+                return View(new AnalyzeViewModel { HasUpload = false });
             }
 
-            // Analysis is derived from the stored bookmark files on every request and is never stored.
-            var analysis = _analysisService.Analyze(upload.BookmarkFiles);
+            // Fresh analysis every time - never stored, always recomputed
+            // from the raw upload, so Browse edits show up immediately.
+            var analysis = _analysisService.Analyze(upload);
 
-            return View(new AnalyzeViewModel
+            // Same validator Browse uses to block bad saves.
+            // Here we don't block - we report issues found in the file.
+            var invalidBookmarks = upload.BookmarkFiles
+                .SelectMany((file, fileIndex) => file.AllLinks
+                    .Select((link, linkIndex) => new
+                    {
+                        FileIndex = fileIndex,
+                        LinkIndex = linkIndex,
+                        Link = link,
+                        Validation = _validator.Validate(link.Title, link.Url)
+                    }))
+                .Where(x => !x.Validation.IsValid)
+                .Select(x => new InvalidBookmarkItem
+                {
+                    FileIndex = x.FileIndex,
+                    LinkIndex = x.LinkIndex,
+                    Title = x.Link.Title ?? string.Empty,
+                    Url = x.Link.Url ?? string.Empty,
+                    Errors = x.Validation.Errors.ToList()
+                })
+                .ToList();
+
+            var model = new AnalyzeViewModel
             {
                 HasUpload = true,
                 FileNames = upload.FileNames,
-                FileSize = upload.FileSize,
-                UploadedAtUtc = upload.UploadedAtUtc,
                 LinkCount = analysis.LinkCount,
-                EarliestBookmarkDate = analysis.EarliestBookmarkDate,
-                LatestBookmarkDate = analysis.LatestBookmarkDate,
+                FolderCount = analysis.FolderCount,
                 DuplicateGroups = analysis.DuplicateGroups,
-                DuplicateCount = analysis.DuplicateCount
-            });
+                DuplicateCount = analysis.DuplicateCount,
+                InvalidBookmarks = invalidBookmarks,
+                InvalidCount = invalidBookmarks.Count
+            };
+
+            return View(model);
         }
     }
 }
