@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using BookmarkDataProcessor;
 
 namespace BookmarkImportClient.Web.Models
 {
@@ -10,7 +12,9 @@ namespace BookmarkImportClient.Web.Models
 
         public int LinkCount { get; set; }
 
-        public int FolderCount { get; set; }
+        public DateTime? EarliestBookmarkDate { get; set; }
+
+        public DateTime? LatestBookmarkDate { get; set; }
 
         public List<DuplicateGroup> DuplicateGroups { get; set; } = new();
 
@@ -19,28 +23,6 @@ namespace BookmarkImportClient.Web.Models
         public List<InvalidBookmarkItem> InvalidBookmarks { get; set; } = new();
 
         public int InvalidCount { get; set; }
-    }
-
-    public class DuplicateGroup
-    {
-        public string Url { get; set; } = string.Empty;
-
-        public int Count { get; set; }
-
-        public List<DuplicateBookmark> Bookmarks { get; set; } = new();
-    }
-
-    public class DuplicateBookmark
-    {
-        public int FileIndex { get; set; }
-
-        public int LinkIndex { get; set; }
-
-        public string Title { get; set; } = string.Empty;
-
-        public string Url { get; set; } = string.Empty;
-
-        public string FolderPath { get; set; } = string.Empty;
     }
 
     public class InvalidBookmarkItem
