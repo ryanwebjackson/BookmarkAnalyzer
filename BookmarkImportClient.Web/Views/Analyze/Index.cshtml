@@ -15,44 +15,33 @@ else
 {
     <p><strong>Files:</strong> @Model.FileNames</p>
 
+    @if (Model.EarliestBookmarkDate.HasValue)
+    {
+        <p><strong>Date range:</strong> @Model.EarliestBookmarkDate.Value.ToString("yyyy-MM-dd") to @Model.LatestBookmarkDate?.ToString("yyyy-MM-dd")</p>
+    }
+
     <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Links</h5>
-                    <p class="card-text display-6">@Model.LinkCount</p>
-                </div>
-            </div>
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h5 class="card-title">Links</h5>
+                <p class="card-text display-6">@Model.LinkCount</p>
+            </div></div>
         </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Folders</h5>
-                    <p class="card-text display-6">@Model.FolderCount</p>
-                </div>
-            </div>
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h5 class="card-title">Duplicates</h5>
+                <p class="card-text display-6">@Model.DuplicateCount</p>
+            </div></div>
         </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Duplicates</h5>
-                    <p class="card-text display-6">@Model.DuplicateCount</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Invalid</h5>
-                    <p class="card-text display-6">@Model.InvalidCount</p>
-                </div>
-            </div>
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h5 class="card-title">Invalid</h5>
+                <p class="card-text display-6">@Model.InvalidCount</p>
+            </div></div>
         </div>
     </div>
 
-    <p>
-        <a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-primary">Browse &amp; Edit Bookmarks</a>
-    </p>
+    <p><a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-primary">Browse &amp; Edit Bookmarks</a></p>
 
     <h2>Duplicate URLs</h2>
     @if (Model.DuplicateGroups.Count == 0)
@@ -65,25 +54,18 @@ else
         {
             <div class="card mb-3">
                 <div class="card-header">
-                    <strong>@group.Url</strong>
-                    <span class="badge bg-secondary ms-2">@group.Count copies</span>
+                    <strong>@group.DisplayUrl</strong>
+                    <span class="badge bg-secondary ms-2">@group.Items.Count copies</span>
                 </div>
                 <div class="card-body p-0">
                     <table class="table mb-0">
-                        <thead>
-                            <tr>
-                                <th>Title</th>
-                                <th>Folder</th>
-                                <th>File</th>
-                            </tr>
-                        </thead>
+                        <thead><tr><th>Title</th><th>Added</th></tr></thead>
                         <tbody>
-                            @foreach (var b in group.Bookmarks)
+                            @foreach (var b in group.Items)
                             {
                                 <tr>
                                     <td>@b.Title</td>
-                                    <td>@b.FolderPath</td>
-                                    <td>@b.FileIndex</td>
+                                    <td>@(b.Added?.ToString("yyyy-MM-dd") ?? "")</td>
                                 </tr>
                             }
                         </tbody>
@@ -100,33 +82,16 @@ else
     }
     else
     {
-        <p>These bookmarks have a missing title or an invalid URL. Fix them in Browse — they use the same validation rules.</p>
         <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Title</th>
-                    <th>URL</th>
-                    <th>Issues</th>
-                    <th></th>
-                </tr>
-            </thead>
+            <thead><tr><th>Title</th><th>URL</th><th>Issues</th><th></th></tr></thead>
             <tbody>
                 @foreach (var item in Model.InvalidBookmarks)
                 {
                     <tr>
                         <td>@item.Title</td>
                         <td style="word-break: break-all;">@item.Url</td>
-                        <td>
-                            <ul class="mb-0">
-                                @foreach (var error in item.Errors)
-                                {
-                                    <li class="text-danger">@error</li>
-                                }
-                            </ul>
-                        </td>
-                        <td>
-                            <a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-sm btn-outline-primary">Fix in Browse</a>
-                        </td>
+                        <td><ul class="mb-0">@foreach (var error in item.Errors) { <li class="text-danger">@error</li> }</ul></td>
+                        <td><a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-sm btn-outline-primary">Fix in Browse</a></td>
                     </tr>
                 }
             </tbody>
