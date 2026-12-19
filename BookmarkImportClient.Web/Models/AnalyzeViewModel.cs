@@ -10,6 +10,10 @@ namespace BookmarkImportClient.Web.Models
 
         public string FileNames { get; set; } = string.Empty;
 
+        public long FileSize { get; set; }
+
+        public DateTime? UploadedAtUtc { get; set; }
+
         public int LinkCount { get; set; }
 
         public DateTime? EarliestBookmarkDate { get; set; }
