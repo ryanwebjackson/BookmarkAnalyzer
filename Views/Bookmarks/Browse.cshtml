@@ -1,0 +1,80 @@
+@model BookmarkImportClient.Web.Models.BrowseViewModel
+
+@{
+    ViewData["Title"] = "Browse Bookmarks";
+}
+
+<h1>Browse Bookmarks</h1>
+
+@if (!Model.HasUpload)
+{
+    <p>No bookmarks uploaded yet.</p>
+    <p><a asp-controller="UploadFiles" asp-action="Get">Upload a bookmark file</a> to get started.</p>
+}
+else
+{
+    <p><strong>Files:</strong> @Model.FileNames</p>
+    <p><strong>Links:</strong> @Model.Bookmarks.Count</p>
+
+    @if (Model.Bookmarks.Count == 0)
+    {
+        <p>No bookmarks found.</p>
+    }
+    else
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>URL</th>
+                    <th>Folder</th>
+                    <th>Added</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model.Bookmarks)
+                {
+                    <tr>
+                        <td colspan="5" style="padding:0; border:0;">
+                            <form asp-controller="Bookmarks" asp-action="Update" method="post" class="d-flex gap-2 align-items-start p-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="fileIndex" value="@b.FileIndex" />
+                                <input type="hidden" name="linkIndex" value="@b.LinkIndex" />
+
+                                <div style="flex:2">
+                                    <input name="title" value="@b.Title" class="form-control" placeholder="Title" />
+                                    <input name="description" value="@b.Description" class="form-control mt-1" placeholder="Description" />
+                                </div>
+                                <div style="flex:2">
+                                    <input name="url" value="@b.Url" class="form-control" placeholder="URL" />
+                                </div>
+                                <div style="flex:2">
+                                    <select name="targetFolderKey" class="form-select">
+                                        @foreach (var f in Model.Folders.Where(f => f.FileIndex == b.FileIndex))
+                                        {
+                                            <option value="@f.Key" selected="@(f.Key == b.FolderKey)">@f.Path</option>
+                                        }
+                                    </select>
+                                    <small class="text-muted">@b.FolderPath</small>
+                                </div>
+                                <div style="flex:1">
+                                    <input value="@(b.Added?.ToString("yyyy-MM-dd") ?? "")" class="form-control" readonly />
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                </div>
+                            </form>
+                            <form asp-controller="Bookmarks" asp-action="Delete" method="post" onsubmit="return confirm('Delete this bookmark?');" style="margin:-2.5rem 0 0 auto; width:fit-content; padding-right:0.5rem;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="fileIndex" value="@b.FileIndex" />
+                                <input type="hidden" name="linkIndex" value="@b.LinkIndex" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
