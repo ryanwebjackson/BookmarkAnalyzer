@@ -118,6 +118,8 @@ builder.Services.AddSession(options =>
 {
     options.Cookie.IsEssential = false;
 });
+builder.Services.AddScoped<IUploadedBookmarkStore, UploadedBookmarkStore>();
+builder.Services.AddScoped<BookmarkAnalysisService>();
 builder.Services.AddScoped<BookmarkValidator>();
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
