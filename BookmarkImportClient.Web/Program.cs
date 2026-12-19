@@ -118,6 +118,7 @@ builder.Services.AddSession(options =>
 {
     options.Cookie.IsEssential = false;
 });
+builder.Services.AddScoped<BookmarkValidator>();
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
 var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "InMemory";
