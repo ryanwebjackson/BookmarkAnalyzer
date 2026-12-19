@@ -1,27 +1,58 @@
-using System;
 using System.Collections.Generic;
-using BookmarkDataProcessor;
 
 namespace BookmarkImportClient.Web.Models
 {
-    public sealed class AnalyzeViewModel
+    public class AnalyzeViewModel
     {
-        public bool HasUpload { get; init; }
+        public bool HasUpload { get; set; }
 
-        public string FileNames { get; init; } = string.Empty;
+        public string FileNames { get; set; } = string.Empty;
 
-        public long FileSize { get; init; }
+        public int LinkCount { get; set; }
 
-        public DateTimeOffset UploadedAtUtc { get; init; }
+        public int FolderCount { get; set; }
 
-        public int LinkCount { get; init; }
+        public List<DuplicateGroup> DuplicateGroups { get; set; } = new();
 
-        public DateTime? EarliestBookmarkDate { get; init; }
+        public int DuplicateCount { get; set; }
 
-        public DateTime? LatestBookmarkDate { get; init; }
+        public List<InvalidBookmarkItem> InvalidBookmarks { get; set; } = new();
 
-        public List<DuplicateGroup> DuplicateGroups { get; init; } = new();
+        public int InvalidCount { get; set; }
+    }
 
-        public int DuplicateCount { get; init; }
+    public class DuplicateGroup
+    {
+        public string Url { get; set; } = string.Empty;
+
+        public int Count { get; set; }
+
+        public List<DuplicateBookmark> Bookmarks { get; set; } = new();
+    }
+
+    public class DuplicateBookmark
+    {
+        public int FileIndex { get; set; }
+
+        public int LinkIndex { get; set; }
+
+        public string Title { get; set; } = string.Empty;
+
+        public string Url { get; set; } = string.Empty;
+
+        public string FolderPath { get; set; } = string.Empty;
+    }
+
+    public class InvalidBookmarkItem
+    {
+        public int FileIndex { get; set; }
+
+        public int LinkIndex { get; set; }
+
+        public string Title { get; set; } = string.Empty;
+
+        public string Url { get; set; } = string.Empty;
+
+        public List<string> Errors { get; set; } = new();
     }
 }
