@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using BookmarksManager;
 
-namespace FileUploadSample.Controllers
+namespace BookmarkImportClient.Web.Controllers
 {
     public class UploadFilesController : Controller
     {
