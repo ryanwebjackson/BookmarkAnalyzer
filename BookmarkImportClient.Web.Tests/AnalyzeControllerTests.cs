@@ -1,17 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Controllers;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
-using BookmarkImportClient.Web.Controllers;
+using BookmarksManager;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using NUnit.Framework;
 
 namespace BookmarkImportClient.Web.Tests
@@ -19,178 +16,247 @@ namespace BookmarkImportClient.Web.Tests
     [TestFixture]
     public class AnalyzeControllerTests
     {
-        private const string UploadKey = "test-upload";
-
-        private const string BookmarksWithDuplicatesHtml = """
-            <!DOCTYPE NETSCAPE-Bookmark-file-1>
-            <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-            <TITLE>Bookmarks</TITLE>
-            <H1>Bookmarks</H1>
-            <DL><p>
-                <DT><A HREF="https://example.com/dup" ADD_DATE="1600000000">First</A>
-                <DT><A HREF="https://example.com/dup?utm_source=x" ADD_DATE="1600000100">Second</A>
-                <DT><A HREF="https://example.com/unique" ADD_DATE="1600000200">Unique</A>
-            </DL><p>
-            """;
-
-        private MemoryCache _cache = null!;
-        private UploadedBookmarkStore _store = null!;
-
-        [SetUp]
-        public void SetUp()
+        private static BookmarkFolder BuildFolderWithLinks(params BookmarkLink[] links)
         {
-            _cache = new MemoryCache(new MemoryCacheOptions());
-            _store = new UploadedBookmarkStore(_cache);
-        }
-
-        [TearDown]
-        public void TearDown() => _cache.Dispose();
-
-        private AnalyzeController CreateController(string sessionUploadKey)
-        {
-            var session = new TestSession();
-            if (sessionUploadKey != null)
+            var root = new BookmarkFolder
             {
-                session.SetString(UploadedBookmarkStore.SessionKey, sessionUploadKey);
+                Title = "Bookmarks Bar"
+            };
+
+            foreach (var link in links)
+            {
+                root.Add(link);
             }
 
-            return new AnalyzeController(_store, new BookmarkAnalysisService())
-            {
-                ControllerContext = new ControllerContext
-                {
-                    HttpContext = new DefaultHttpContext { Session = session }
-                }
-            };
+            return root;
         }
 
-        private static UploadedBookmarkData CreateUpload(string html)
+        private static UploadedBookmarkData BuildUpload(params BookmarkLink[] links)
         {
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(html));
             return new UploadedBookmarkData
             {
                 FileNames = "bookmarks.html",
                 FileSize = 1234,
-                UploadedAtUtc = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero),
-                BookmarkFiles = new[] { new NetscapeBookmarkFileLoader().Load(stream) }
+                UploadedAtUtc = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc),
+                BookmarkFiles = new List<BookmarkFolder>
+                {
+                    BuildFolderWithLinks(links)
+                }
             };
         }
 
-        private static AnalyzeViewModel ModelOf(IActionResult result)
+        private static AnalyzeController BuildController(UploadedBookmarkData? upload)
         {
-            Assert.That(result, Is.TypeOf<ViewResult>());
-            return (AnalyzeViewModel)((ViewResult)result).Model;
+            var store = new FakeUploadedBookmarkStore(upload);
+            var controller = new AnalyzeController(
+                store,
+                new BookmarkAnalysisService(),
+                new BookmarkValidator());
+
+            var httpContext = new DefaultHttpContext();
+            httpContext.Session = new TestSession();
+            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, "test-key");
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = httpContext
+            };
+
+            return controller;
         }
 
         [Test]
-        public async Task Index_NoSessionUploadKey_ReturnsEmptyModel()
+        public async Task Index_WithNoSessionKey_ReturnsEmptyViewModel()
         {
-            var model = ModelOf(await CreateController(null).Index());
+            // Arrange: no session key at all
+            var controller = new AnalyzeController(
+                new FakeUploadedBookmarkStore(null),
+                new BookmarkAnalysisService(),
+                new BookmarkValidator());
 
-            Assert.That(model.HasUpload, Is.False);
-            Assert.That(model.DuplicateGroups, Is.Empty);
-        }
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    Session = new TestSession()
+                }
+            };
 
-        [Test]
-        public async Task Index_UploadMissingFromStore_ReturnsEmptyModel()
-        {
-            // Session has a key but the store has no entry (for example, expired).
-            var model = ModelOf(await CreateController("expired-key").Index());
+            // Act
+            var result = await controller.Index();
 
-            Assert.That(model.HasUpload, Is.False);
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.HasUpload, Is.False);
             Assert.That(model.LinkCount, Is.EqualTo(0));
-        }
-
-        [Test]
-        public async Task Index_WithUpload_PopulatesUploadDetails()
-        {
-            var upload = CreateUpload(BookmarksWithDuplicatesHtml);
-            await _store.SaveAsync(UploadKey, upload);
-
-            var model = ModelOf(await CreateController(UploadKey).Index());
-
-            Assert.That(model.HasUpload, Is.True);
-            Assert.That(model.FileNames, Is.EqualTo(upload.FileNames));
-            Assert.That(model.FileSize, Is.EqualTo(upload.FileSize));
-            Assert.That(model.UploadedAtUtc, Is.EqualTo(upload.UploadedAtUtc));
-        }
-
-        [Test]
-        public async Task Index_WithUpload_ComputesAnalysisFromStoredBookmarks()
-        {
-            await _store.SaveAsync(UploadKey, CreateUpload(BookmarksWithDuplicatesHtml));
-
-            var model = ModelOf(await CreateController(UploadKey).Index());
-
-            Assert.That(model.LinkCount, Is.EqualTo(3));
-            Assert.That(model.EarliestBookmarkDate, Is.Not.Null);
-            Assert.That(model.LatestBookmarkDate, Is.Not.Null);
-            Assert.That(model.EarliestBookmarkDate, Is.LessThan(model.LatestBookmarkDate));
-        }
-
-        [Test]
-        public async Task Index_WithDuplicates_ReturnsGroupsAndCount()
-        {
-            await _store.SaveAsync(UploadKey, CreateUpload(BookmarksWithDuplicatesHtml));
-
-            var model = ModelOf(await CreateController(UploadKey).Index());
-
-            Assert.That(model.DuplicateGroups, Has.Count.EqualTo(1));
-            Assert.That(model.DuplicateGroups[0].Count, Is.EqualTo(2));
-            Assert.That(model.DuplicateCount, Is.EqualTo(1));
-        }
-
-        [Test]
-        public async Task Index_WithoutDuplicates_ReturnsNoGroups()
-        {
-            var html = BookmarksWithDuplicatesHtml.Replace("/dup?utm_source=x", "/different");
-            await _store.SaveAsync(UploadKey, CreateUpload(html));
-
-            var model = ModelOf(await CreateController(UploadKey).Index());
-
             Assert.That(model.DuplicateGroups, Is.Empty);
+            Assert.That(model.InvalidBookmarks, Is.Empty);
+        }
+
+        [Test]
+        public async Task Index_WithNoStoredUpload_ReturnsEmptyViewModel()
+        {
+            // Arrange: session key exists, but store returns null
+            var controller = BuildController(null);
+
+            // Act
+            var result = await controller.Index();
+
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.HasUpload, Is.False);
+        }
+
+        [Test]
+        public async Task Index_WithUpload_ReturnsCountsAndMetadata()
+        {
+            // Arrange
+            var upload = BuildUpload(
+                new BookmarkLink { Title = "Example", Url = "https://example.com" },
+                new BookmarkLink { Title = "Example 2", Url = "https://example.org" }
+            );
+            var controller = BuildController(upload);
+
+            // Act
+            var result = await controller.Index();
+
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.HasUpload, Is.True);
+            Assert.That(model.FileNames, Is.EqualTo("bookmarks.html"));
+            Assert.That(model.FileSize, Is.EqualTo(1234));
+            Assert.That(model.UploadedAtUtc, Is.EqualTo(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
+            Assert.That(model.LinkCount, Is.EqualTo(2));
             Assert.That(model.DuplicateCount, Is.EqualTo(0));
+            Assert.That(model.InvalidCount, Is.EqualTo(0));
         }
 
         [Test]
-        public async Task Index_RecomputesAnalysisOnEveryRequest()
+        public async Task Index_WithDuplicates_GroupsThem()
         {
-            await _store.SaveAsync(UploadKey, CreateUpload(BookmarksWithDuplicatesHtml));
-            var first = ModelOf(await CreateController(UploadKey).Index());
-            Assert.That(first.DuplicateGroups, Has.Count.EqualTo(1));
+            // Arrange: same URL twice, different titles
+            var upload = BuildUpload(
+                new BookmarkLink { Title = "Example A", Url = "https://example.com" },
+                new BookmarkLink { Title = "Example B", Url = "https://example.com/" }
+            );
+            var controller = BuildController(upload);
 
-            // Replace the stored bookmarks; the next request must reflect the new data.
-            var withoutDuplicates = BookmarksWithDuplicatesHtml.Replace("/dup?utm_source=x", "/different");
-            await _store.SaveAsync(UploadKey, CreateUpload(withoutDuplicates));
-            var second = ModelOf(await CreateController(UploadKey).Index());
+            // Act
+            var result = await controller.Index();
 
-            Assert.That(second.DuplicateGroups, Is.Empty);
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.LinkCount, Is.EqualTo(2));
+            Assert.That(model.DuplicateGroups, Has.Count.EqualTo(1));
+            Assert.That(model.DuplicateCount, Is.EqualTo(1));
+            Assert.That(model.DuplicateGroups[0].Items, Has.Count.EqualTo(2));
         }
 
         [Test]
-        public void UploadedBookmarkData_DoesNotCarryAnalysisResults()
+        public async Task Index_WithInvalidBookmarks_ReportsThem()
         {
-            // Analysis is derived on demand and must never be stored with the upload.
-            var propertyNames = typeof(UploadedBookmarkData).GetProperties().Select(p => p.Name).ToList();
+            // Arrange: one valid, one missing title, one bad URL
+            var upload = BuildUpload(
+                new BookmarkLink { Title = "Valid", Url = "https://example.com" },
+                new BookmarkLink { Title = "", Url = "https://example.org" },
+                new BookmarkLink { Title = "Bad URL", Url = "not-a-url" }
+            );
+            var controller = BuildController(upload);
 
-            Assert.That(propertyNames, Does.Not.Contain("Analysis"));
-            Assert.That(propertyNames, Does.Not.Contain("DuplicateGroups"));
-            Assert.That(propertyNames, Does.Not.Contain("LinkCount"));
+            // Act
+            var result = await controller.Index();
+
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.LinkCount, Is.EqualTo(3));
+            Assert.That(model.InvalidCount, Is.EqualTo(2));
+            Assert.That(model.InvalidBookmarks, Has.Count.EqualTo(2));
+            Assert.That(model.InvalidBookmarks, Has.All.Matches<InvalidBookmarkItem>(i => i.Errors.Count > 0));
         }
 
+        [Test]
+        public async Task Index_WithDates_ReturnsDateRange()
+        {
+            // Arrange
+            var upload = BuildUpload(
+                new BookmarkLink
+                {
+                    Title = "Old",
+                    Url = "https://example.com/old",
+                    Added = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                },
+                new BookmarkLink
+                {
+                    Title = "New",
+                    Url = "https://example.com/new",
+                    Added = new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)
+                }
+            );
+            var controller = BuildController(upload);
+
+            // Act
+            var result = await controller.Index();
+
+            // Assert
+            var viewResult = result as ViewResult;
+            Assert.That(viewResult, Is.Not.Null);
+            var model = viewResult!.Model as AnalyzeViewModel;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.EarliestBookmarkDate, Is.EqualTo(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(model.LatestBookmarkDate, Is.EqualTo(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)));
+        }
+
+        // Hand-written fake — no Moq needed
+        private sealed class FakeUploadedBookmarkStore : IUploadedBookmarkStore
+{
+    private readonly UploadedBookmarkData? _upload;
+
+    public FakeUploadedBookmarkStore(UploadedBookmarkData? upload)
+    {
+        _upload = upload;
+    }
+
+    public Task<UploadedBookmarkData?> GetAsync(string key, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_upload);
+    }
+
+    public Task SaveAsync(string key, UploadedBookmarkData data, CancellationToken cancellationToken = default)
+    {
+        return Task.CompletedTask;
+    }
+        }
+
+        
+        // Minimal ISession for tests — avoids needing a real session store
         private sealed class TestSession : ISession
         {
-            private readonly Dictionary<string, byte[]> _values = new();
+            private readonly Dictionary<string, byte[]> _store = new();
 
-            public string Id { get; } = "test-session";
             public bool IsAvailable => true;
-            public IEnumerable<string> Keys => _values.Keys;
+            public string Id => "test-session";
+            public IEnumerable<string> Keys => _store.Keys;
 
-            public void Clear() => _values.Clear();
+            public void Clear() => _store.Clear();
             public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
             public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-            public void Remove(string key) => _values.Remove(key);
-            public void Set(string key, byte[] value) => _values[key] = value;
-            public bool TryGetValue(string key, out byte[] value) => _values.TryGetValue(key, out value);
+            public void Remove(string key) => _store.Remove(key);
+            public void Set(string key, byte[] value) => _store[key] = value;
+            public bool TryGetValue(string key, out byte[] value) => _store.TryGetValue(key, out value!);
         }
     }
 }

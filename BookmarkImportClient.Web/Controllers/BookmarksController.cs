@@ -12,10 +12,14 @@ namespace BookmarkImportClient.Web.Controllers
     public class BookmarksController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
+        private readonly BookmarkValidator _validator;
 
-        public BookmarksController(IUploadedBookmarkStore bookmarkStore)
+        public BookmarksController(
+            IUploadedBookmarkStore bookmarkStore,
+            BookmarkValidator validator)
         {
             _bookmarkStore = bookmarkStore;
+            _validator = validator;
         }
 
         [HttpGet("Bookmarks/Browse")]
@@ -40,8 +44,16 @@ namespace BookmarkImportClient.Web.Controllers
             var link = file?.AllLinks.ElementAtOrDefault(linkIndex);
             if (file is null || link is null) return RedirectToAction(nameof(Browse));
 
-            link.Title = title?.Trim() ?? string.Empty;
-            link.Url = url?.Trim() ?? string.Empty;
+            // Shared validation - same rules AnalyzeController can use to report issues
+            var validation = _validator.Validate(title, url);
+            if (!validation.IsValid)
+            {
+                TempData["Error"] = string.Join(" ", validation.Errors);
+                return RedirectToAction(nameof(Browse));
+            }
+
+            link.Title = title!.Trim();
+            link.Url = url!.Trim();
             link.Description = description?.Trim() ?? string.Empty;
 
             var currentFolder = FindParentFolder(file, link);
@@ -54,6 +66,7 @@ namespace BookmarkImportClient.Web.Controllers
             }
 
             await SaveAsync(key, upload);
+            TempData["Message"] = "Bookmark saved.";
             return RedirectToAction(nameof(Browse));
         }
 
@@ -70,6 +83,7 @@ namespace BookmarkImportClient.Web.Controllers
             {
                 FindParentFolder(file, link)?.Remove(link);
                 await SaveAsync(key, upload);
+                TempData["Message"] = "Bookmark deleted.";
             }
             return RedirectToAction(nameof(Browse));
         }
