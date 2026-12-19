@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
 using Microsoft.AspNetCore.Http;
@@ -38,12 +39,9 @@ namespace BookmarkImportClient.Web.Controllers
                 return View(new AnalyzeViewModel { HasUpload = false });
             }
 
-            // Fresh analysis every time - never stored, always recomputed
-            // from the raw upload, so Browse edits show up immediately.
-            var analysis = _analysisService.Analyze(upload);
+            // Real service: takes the raw folders, recomputed every time
+            var analysis = _analysisService.Analyze(upload.BookmarkFiles);
 
-            // Same validator Browse uses to block bad saves.
-            // Here we don't block - we report issues found in the file.
             var invalidBookmarks = upload.BookmarkFiles
                 .SelectMany((file, fileIndex) => file.AllLinks
                     .Select((link, linkIndex) => new
@@ -69,9 +67,10 @@ namespace BookmarkImportClient.Web.Controllers
                 HasUpload = true,
                 FileNames = upload.FileNames,
                 LinkCount = analysis.LinkCount,
-                FolderCount = analysis.FolderCount,
+                EarliestBookmarkDate = analysis.EarliestBookmarkDate,
+                LatestBookmarkDate = analysis.LatestBookmarkDate,
                 DuplicateGroups = analysis.DuplicateGroups,
-                DuplicateCount = analysis.DuplicateCount,
+                DuplicateCount = analysis.DuplicateGroups.Sum(g => g.Items.Count - 1),
                 InvalidBookmarks = invalidBookmarks,
                 InvalidCount = invalidBookmarks.Count
             };
