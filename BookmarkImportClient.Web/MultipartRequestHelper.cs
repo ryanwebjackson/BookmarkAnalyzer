@@ -2,7 +2,7 @@
 using System.IO;
 using Microsoft.Net.Http.Headers;
 
-namespace FileUploadSample
+namespace BookmarkImportClient.Web
 {
     public static class MultipartRequestHelper
     {
