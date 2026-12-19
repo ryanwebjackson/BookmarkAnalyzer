@@ -1,6 +1,6 @@
 ![badge](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/workflows/deploy.yml/badge.svg)  
 <p style="font-size: 24px;">
-[Build Status](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/)
+<a href="https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/">Build Status</a>
 </p>
 
 
