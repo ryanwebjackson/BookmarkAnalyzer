@@ -222,25 +222,26 @@ namespace BookmarkImportClient.Web.Tests
 
         // Hand-written fake — no Moq needed
         private sealed class FakeUploadedBookmarkStore : IUploadedBookmarkStore
-        {
-            private readonly UploadedBookmarkData? _upload;
+{
+    private readonly UploadedBookmarkData? _upload;
 
-            public FakeUploadedBookmarkStore(UploadedBookmarkData? upload)
-            {
-                _upload = upload;
-            }
+    public FakeUploadedBookmarkStore(UploadedBookmarkData? upload)
+    {
+        _upload = upload;
+    }
 
-            public Task<UploadedBookmarkData?> GetAsync(string key, CancellationToken cancellationToken = default)
-            {
-                return Task.FromResult(_upload);
-            }
+    public Task<UploadedBookmarkData?> GetAsync(string key, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_upload);
+    }
 
-            public Task<string> SaveAsync(UploadedBookmarkData data, CancellationToken cancellationToken = default)
-            {
-                return Task.FromResult("test-key");
-            }
+    public Task SaveAsync(string key, UploadedBookmarkData data, CancellationToken cancellationToken = default)
+    {
+        return Task.CompletedTask;
+    }
         }
 
+        
         // Minimal ISession for tests — avoids needing a real session store
         private sealed class TestSession : ISession
         {
