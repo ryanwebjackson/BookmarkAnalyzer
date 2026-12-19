@@ -1,4 +1,4 @@
-![Build status](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/workflows/deploy.yml/badge.svg)
+![Build status](https://github.com/ryanwebjackson/BookmarkAnalyzer/actions/)
 
 # BookmarkAnalyzer
 
