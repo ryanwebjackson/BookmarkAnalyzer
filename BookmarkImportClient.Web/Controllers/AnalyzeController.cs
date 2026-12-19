@@ -5,7 +5,7 @@ using BookmarkImportClient.Web.Models;
 using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Services;
 
-namespace FileUploadSample.Controllers
+namespace BookmarkImportClient.Web.Controllers
 {
     public class AnalyzeController : Controller
     {
