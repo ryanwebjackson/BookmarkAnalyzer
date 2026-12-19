@@ -1,81 +1,135 @@
 @model BookmarkImportClient.Web.Models.AnalyzeViewModel
+
 @{
-    ViewData["Title"] = "Bookmark Analysis";
+    ViewData["Title"] = "Analyze Bookmarks";
 }
 
-<h1>Bookmark Analysis</h1>
+<h1>Analyze Bookmarks</h1>
+
 @if (!Model.HasUpload)
 {
-    <p id="no-upload">Upload a bookmark export to see its analysis.</p>
-    <p><a asp-controller="Home" asp-action="Index">Upload bookmarks</a></p>
+    <p>No bookmarks uploaded yet.</p>
+    <p><a asp-controller="UploadFiles" asp-action="Get">Upload a bookmark file</a> to get started.</p>
 }
 else
 {
-    <h2>Latest upload</h2>
-    <dl class="dl-horizontal">
-        <dt>File</dt>
-        <dd id="file-names">@Model.FileNames</dd>
-        <dt>File size</dt>
-        <dd id="file-size">@Model.FileSize bytes</dd>
-        <dt>Uploaded at (UTC)</dt>
-        <dd id="uploaded-at">@Model.UploadedAtUtc.ToString("u")</dd>
-    </dl>
+    <p><strong>Files:</strong> @Model.FileNames</p>
 
-    <h2>Summary</h2>
-    <dl class="dl-horizontal">
-        <dt>Links</dt>
-        <dd id="link-count">@Model.LinkCount</dd>
-        <dt>Bookmark date range</dt>
-        <dd id="bookmark-date-range">
-            @if (Model.EarliestBookmarkDate.HasValue)
-            {
-                <span id="earliest-bookmark-date">@Model.EarliestBookmarkDate.Value.ToString("u")</span>
-                <text> to </text>
-                <span id="latest-bookmark-date">@Model.LatestBookmarkDate.Value.ToString("u")</span>
-            }
-            else
-            {
-                <text>No bookmark dates are present in this export.</text>
-            }
-        </dd>
-    </dl>
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Links</h5>
+                    <p class="card-text display-6">@Model.LinkCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Folders</h5>
+                    <p class="card-text display-6">@Model.FolderCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Duplicates</h5>
+                    <p class="card-text display-6">@Model.DuplicateCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Invalid</h5>
+                    <p class="card-text display-6">@Model.InvalidCount</p>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    <h2>Duplicates</h2>
+    <p>
+        <a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-primary">Browse &amp; Edit Bookmarks</a>
+    </p>
+
+    <h2>Duplicate URLs</h2>
     @if (Model.DuplicateGroups.Count == 0)
     {
-        <p id="no-duplicates">No duplicate bookmarks found.</p>
+        <p>No duplicates found.</p>
     }
     else
     {
-        <p id="duplicate-summary">Found @Model.DuplicateCount duplicate bookmarks in @Model.DuplicateGroups.Count groups.</p>
-        <table class="table" id="duplicate-groups">
+        foreach (var group in Model.DuplicateGroups)
+        {
+            <div class="card mb-3">
+                <div class="card-header">
+                    <strong>@group.Url</strong>
+                    <span class="badge bg-secondary ms-2">@group.Count copies</span>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Folder</th>
+                                <th>File</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var b in group.Bookmarks)
+                            {
+                                <tr>
+                                    <td>@b.Title</td>
+                                    <td>@b.FolderPath</td>
+                                    <td>@b.FileIndex</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+
+    <h2 class="mt-4">Invalid Bookmarks</h2>
+    @if (Model.InvalidBookmarks.Count == 0)
+    {
+        <p>No invalid bookmarks found.</p>
+    }
+    else
+    {
+        <p>These bookmarks have a missing title or an invalid URL. Fix them in Browse — they use the same validation rules.</p>
+        <table class="table table-striped">
             <thead>
                 <tr>
+                    <th>Title</th>
                     <th>URL</th>
-                    <th>Count</th>
-                    <th>Titles / Dates</th>
+                    <th>Issues</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var group in Model.DuplicateGroups)
+                @foreach (var item in Model.InvalidBookmarks)
                 {
                     <tr>
-                        <td><a href="@group.DisplayUrl" target="_blank" rel="noopener">@group.DisplayUrl</a></td>
-                        <td>@group.Count</td>
+                        <td>@item.Title</td>
+                        <td style="word-break: break-all;">@item.Url</td>
                         <td>
-                            <ul>
-                                @foreach (var item in group.Items)
+                            <ul class="mb-0">
+                                @foreach (var error in item.Errors)
                                 {
-                                    <li>@item.Title — @(item.Added?.ToString("u") ?? "No date")</li>
+                                    <li class="text-danger">@error</li>
                                 }
                             </ul>
+                        </td>
+                        <td>
+                            <a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-sm btn-outline-primary">Fix in Browse</a>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     }
-
-    <p>The export's filesystem creation date is not included in browser uploads. The bookmark date range comes from dates recorded in the export.</p>
-    <p><a asp-controller="Home" asp-action="Index">Upload another file</a></p>
 }
