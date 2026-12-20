@@ -31,34 +31,7 @@ namespace BookmarkImportClient.Web.UAT
                 BaseURL = AppFixture.BaseUrl,
                 IgnoreHTTPSErrors = true
             };
-
-
-        //DEBUG
-[SetUp]
-public async Task SignInBeforeEachTest()
-{
-    await Page.GotoAsync("/Account/Register");
-    await Page.GetByLabel("Email").FillAsync($"uat-{Guid.NewGuid():N}@example.com");
-    await Page.GetByLabel("Password", new() { Exact = true }).FillAsync("Uat!SecurePassword123");
-    await Page.GetByLabel("Confirm password").FillAsync("Uat!SecurePassword123");
-    await Page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
-
-    try
-    {
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }))
-            .ToBeVisibleAsync(new() { Timeout = 10_000 });
-    }
-    catch (PlaywrightException)
-    {
-        var cookies = await Context.CookiesAsync();
-        var errors = await Page.Locator(".text-danger").AllInnerTextsAsync();
-        Assert.Fail(
-            $"Sign-in did not complete. URL: {Page.Url}. " +
-            $"Cookies: {string.Join(", ", cookies.Select(c => c.Name))}. " +
-            $"Validation errors: {string.Join(" | ", errors)}");
-    }
-}
-        /*
+        
         [SetUp]
         public async Task SignInBeforeEachTest()
         {
@@ -68,7 +41,7 @@ public async Task SignInBeforeEachTest()
             await Page.GetByLabel("Confirm password").FillAsync("Uat!SecurePassword123");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
         }
-        */
+        
 
         [Test]
         public async Task HomePage_ShowsTheUploadForm()
