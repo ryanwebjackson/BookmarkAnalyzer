@@ -67,7 +67,7 @@ namespace BookmarkImportClient.Web.Controllers
                 HasUpload = true,
                 FileNames = upload.FileNames,
                 FileSize = upload.FileSize,
-                UploadedAtUtc = upload.UploadedAtUtc,
+                UploadedAtUtc = upload.UploadedAtUtc.UtcDateTime,
                 LinkCount = analysis.LinkCount,
                 EarliestBookmarkDate = analysis.EarliestBookmarkDate,
                 LatestBookmarkDate = analysis.LatestBookmarkDate,
