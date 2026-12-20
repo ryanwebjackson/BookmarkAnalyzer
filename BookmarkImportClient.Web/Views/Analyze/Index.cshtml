@@ -1,100 +1,96 @@
 @model BookmarkImportClient.Web.Models.AnalyzeViewModel
-
 @{
     ViewData["Title"] = "Analyze Bookmarks";
 }
 
-<h1>Analyze Bookmarks</h1>
+<div class="container">
+    <h2>Analyze Bookmarks</h2>
 
-@if (!Model.HasUpload)
-{
-    <p>No bookmarks uploaded yet.</p>
-    <p><a asp-controller="UploadFiles" asp-action="Get">Upload a bookmark file</a> to get started.</p>
-}
-else
-{
-    <p><strong>Files:</strong> @Model.FileNames</p>
-
-    @if (Model.EarliestBookmarkDate.HasValue)
+    @if (!Model.HasUpload)
     {
-        <p><strong>Date range:</strong> @Model.EarliestBookmarkDate.Value.ToString("yyyy-MM-dd") to @Model.LatestBookmarkDate?.ToString("yyyy-MM-dd")</p>
-    }
-
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card"><div class="card-body">
-                <h5 class="card-title">Links</h5>
-                <p class="card-text display-6">@Model.LinkCount</p>
-            </div></div>
+        <div class="alert alert-info">
+            <p>No bookmarks uploaded yet.</p>
+            <p><a href="/">Upload a bookmarks file</a> to get started.</p>
         </div>
-        <div class="col-md-4">
-            <div class="card"><div class="card-body">
-                <h5 class="card-title">Duplicates</h5>
-                <p class="card-text display-6">@Model.DuplicateCount</p>
-            </div></div>
-        </div>
-        <div class="col-md-4">
-            <div class="card"><div class="card-body">
-                <h5 class="card-title">Invalid</h5>
-                <p class="card-text display-6">@Model.InvalidCount</p>
-            </div></div>
-        </div>
-    </div>
-
-    <p><a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-primary">Browse &amp; Edit Bookmarks</a></p>
-
-    <h2>Duplicate URLs</h2>
-    @if (Model.DuplicateGroups.Count == 0)
-    {
-        <p>No duplicates found.</p>
     }
     else
     {
-        foreach (var group in Model.DuplicateGroups)
-        {
-            <div class="card mb-3">
-                <div class="card-header">
-                    <strong>@group.DisplayUrl</strong>
-                    <span class="badge bg-secondary ms-2">@group.Items.Count copies</span>
-                </div>
-                <div class="card-body p-0">
-                    <table class="table mb-0">
-                        <thead><tr><th>Title</th><th>Added</th></tr></thead>
-                        <tbody>
-                            @foreach (var b in group.Items)
-                            {
-                                <tr>
-                                    <td>@b.Title</td>
-                                    <td>@(b.Added?.ToString("yyyy-MM-dd") ?? "")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+        <div class="card mb-3">
+            <div class="card-body">
+                <p><strong>File:</strong> <span id="file-names">@Model.FileNames</span></p>
+                <p><strong>Size:</strong> <span id="file-size">@Model.FileSize bytes</span></p>
+                @if (Model.UploadedAtUtc.HasValue)
+                {
+                    <p><strong>Uploaded:</strong> <span id="uploaded-at">@Model.UploadedAtUtc.Value.ToString("u")</span></p>
+                }
+                else
+                {
+                    <p><strong>Uploaded:</strong> <span id="uploaded-at"></span></p>
+                }
+                <p><strong>Links:</strong> <span id="link-count">@Model.LinkCount</span></p>
+                <p><strong>Duplicates:</strong> <span id="duplicate-count">@Model.DuplicateCount</span></p>
+                <p><strong>Invalid:</strong> <span id="invalid-count">@Model.InvalidCount</span></p>
+                @if (Model.EarliestBookmarkDate.HasValue)
+                {
+                    <p><strong>Earliest:</strong> <span id="earliest-bookmark-date">@Model.EarliestBookmarkDate.Value.ToString("u")</span></p>
+                }
+                @if (Model.LatestBookmarkDate.HasValue)
+                {
+                    <p><strong>Latest:</strong> <span id="latest-bookmark-date">@Model.LatestBookmarkDate.Value.ToString("u")</span></p>
+                }
             </div>
-        }
-    }
+        </div>
 
-    <h2 class="mt-4">Invalid Bookmarks</h2>
-    @if (Model.InvalidBookmarks.Count == 0)
-    {
-        <p>No invalid bookmarks found.</p>
-    }
-    else
-    {
-        <table class="table table-striped">
-            <thead><tr><th>Title</th><th>URL</th><th>Issues</th><th></th></tr></thead>
-            <tbody>
+        <p><a class="btn btn-primary" href="/Bookmarks/Browse">Browse &amp; Edit Bookmarks</a></p>
+
+        <h2>Duplicate URLs</h2>
+        @if (Model.DuplicateGroups.Any())
+        {
+            <ul id="duplicate-groups">
+                @foreach (var group in Model.DuplicateGroups)
+                {
+                    <li>
+                        <strong>@group.NormalizedUrl</strong> (@group.Items.Count)
+                        <ul>
+                            @foreach (var item in group.Items)
+                            {
+                                <li>@item.Title — @item.Url</li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>No duplicates found.</p>
+        }
+
+        <h2 class="mt-4">Invalid Bookmarks</h2>
+        @if (Model.InvalidBookmarks.Any())
+        {
+            <ul id="invalid-bookmarks">
                 @foreach (var item in Model.InvalidBookmarks)
                 {
-                    <tr>
-                        <td>@item.Title</td>
-                        <td style="word-break: break-all;">@item.Url</td>
-                        <td><ul class="mb-0">@foreach (var error in item.Errors) { <li class="text-danger">@error</li> }</ul></td>
-                        <td><a asp-controller="Bookmarks" asp-action="Browse" class="btn btn-sm btn-outline-primary">Fix in Browse</a></td>
-                    </tr>
+                    <li>
+                        <strong>@item.Title</strong> — @item.Url
+                        <ul>
+                            @foreach (var error in item.Errors)
+                            {
+                                <li>@error</li>
+                            }
+                        </ul>
+                    </li>
                 }
-            </tbody>
-        </table>
+            </ul>
+        }
+        else
+        {
+            <p>No invalid bookmarks found.</p>
+        }
+
+        <p class="mt-3">
+            <a href="/" class="btn btn-secondary">Upload another file</a>
+        </p>
     }
-}
+</div>
