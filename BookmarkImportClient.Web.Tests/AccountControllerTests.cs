@@ -500,7 +500,55 @@ public sealed class AccountControllerTests
         }
     }
 
-    private sealed class TestClaimsPrincipalFactory : IUserClaimsPrincipalFactory<IdentityUser>
+        private sealed class TestClaimsPrincipalFactory : IUserClaimsPrincipalFactory<IdentityUser>
     {
         public Task<ClaimsPrincipal> CreateAsync(IdentityUser user) =>
-            Task.FromResult(new ClaimsPrincipal(new Clai
+            Task.FromResult(new ClaimsPrincipal(new ClaimsIdentity()));
+    }
+
+    private sealed class TestUserStore : IUserStore<IdentityUser>
+    {
+        public Task<IdentityResult> CreateAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<IdentityResult> UpdateAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(IdentityResult.Success);
+
+        public Task<string> GetUserIdAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.Id);
+
+        public Task<string> GetUserNameAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.UserName);
+
+        public Task SetUserNameAsync(IdentityUser user, string userName, CancellationToken cancellationToken)
+        {
+            user.UserName = userName;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> GetNormalizedUserNameAsync(IdentityUser user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.NormalizedUserName);
+
+        public Task<IdentityUser> FindByIdAsync(string userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IdentityUser>(null);
+
+        public Task<IdentityUser> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken) =>
+            Task.FromResult<IdentityUser>(null);
+
+        public Task SetNormalizedUserNameAsync(
+            IdentityUser user,
+            string normalizedName,
+            CancellationToken cancellationToken)
+        {
+            user.NormalizedUserName = normalizedName;
+            return Task.CompletedTask;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}
