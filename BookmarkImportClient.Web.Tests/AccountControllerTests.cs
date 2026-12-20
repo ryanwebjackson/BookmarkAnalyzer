@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using NUnit.Framework;
 using IdentitySignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
@@ -198,17 +199,169 @@ public sealed class AccountControllerTests
         Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
     }
 
+    // --- NEW: GET Login / Register when already signed in ---
+
+    [Test]
+    public async Task Login_Get_WhenAlreadyAuthenticated_RedirectsToHome()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: true);
+
+        var result = await controller.Login();
+
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
+        Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+    }
+
+    [Test]
+    public async Task Login_Get_WhenAlreadyAuthenticated_WithLocalReturnUrl_LocalRedirects()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: true);
+
+        var result = await controller.Login("/Analyze");
+
+        Assert.That(result, Is.TypeOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Analyze"));
+    }
+
+    [Test]
+    public async Task Login_Get_WhenAlreadyAuthenticated_WithExternalReturnUrl_RedirectsToHome()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: true);
+
+        var result = await controller.Login("https://example.invalid/");
+
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
+        Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+    }
+
+    [Test]
+    public async Task Login_Get_WhenAnonymous_ReturnsViewWithReturnUrl()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: false);
+
+        var result = await controller.Login("/Analyze");
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(((LoginViewModel)((ViewResult)result).Model).ReturnUrl, Is.EqualTo("/Analyze"));
+    }
+
+    [Test]
+    public async Task Register_Get_WhenAlreadyAuthenticated_RedirectsToHome()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: true);
+
+        var result = controller.Register();
+
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
+        Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+    }
+
+    [Test]
+    public async Task Register_Get_WhenAlreadyAuthenticated_WithLocalReturnUrl_LocalRedirects()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: true);
+
+        var result = controller.Register("/Analyze");
+
+        Assert.That(result, Is.TypeOf<LocalRedirectResult>());
+        Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/Analyze"));
+    }
+
+    [Test]
+    public async Task Register_Get_WhenAnonymous_ReturnsViewWithReturnUrl()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: false);
+
+        var result = controller.Register("/Analyze");
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(((RegisterViewModel)((ViewResult)result).Model).ReturnUrl, Is.EqualTo("/Analyze"));
+    }
+
+    // --- NEW: ExternalLogin (POST) ---
+
+    [Test]
+    public async Task ExternalLogin_WhenProviderNotConfigured_ReturnsBadRequest()
+    {
+        var controller = CreateController(new TestUserManager(), new TestSignInManager(), authenticated: false);
+
+        var result = await controller.ExternalLogin("Google", "/Analyze");
+
+        Assert.That(result, Is.TypeOf<BadRequestObjectResult>());
+        Assert.That(((BadRequestObjectResult)result).Value, Is.EqualTo("The requested sign-in provider is not configured."));
+    }
+
+    [Test]
+    public async Task ExternalLogin_WhenProviderConfigured_ReturnsChallengeForThatProvider()
+    {
+        var mockUrlHelper = new Mock<IUrlHelper>();
+        mockUrlHelper
+            .Setup(x => x.Action(It.IsAny<UrlActionContext>()))
+            .Returns("http://localhost/mocked-url");
+        var signInManager = new TestSignInManager
+        {
+            ExternalSchemes = new[]
+            {
+                new AuthenticationScheme("Google", "Google", typeof(AuthenticationHandler<AuthenticationSchemeOptions>))
+            }
+        };
+        var controller = CreateController(new TestUserManager(), signInManager, authenticated: false);
+        controller.Url = mockUrlHelper.Object;
+
+        var result = await controller.ExternalLogin("Google", "/Analyze");
+
+        Assert.That(result, Is.TypeOf<ChallengeResult>());
+        Assert.That(((ChallengeResult)result).AuthenticationSchemes, Does.Contain("Google"));
+        Assert.That(signInManager.LastConfigureProvider, Is.EqualTo("Google"));
+    }
+
+    // --- NEW: Logout (POST) ---
+
+    [Test]
+    public async Task Logout_SignsOutAndRedirectsToLogin()
+    {
+        var signInManager = new TestSignInManager();
+        var controller = CreateController(new TestUserManager(), signInManager, authenticated: true);
+
+        var result = await controller.Logout();
+
+        Assert.That(signInManager.SignOutCalls, Is.EqualTo(1));
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Login"));
+    }
+
     private static AccountController CreateController(
         TestUserManager userManager,
         TestSignInManager signInManager)
+        => CreateController(userManager, signInManager, authenticated: false);
+
+    private static AccountController CreateController(
+        TestUserManager userManager,
+        TestSignInManager signInManager,
+        bool authenticated)
     {
         var controller = new AccountController(
             userManager,
             signInManager,
             NullLogger<AccountController>.Instance);
+
+        var httpContext = new DefaultHttpContext
+        {
+            User = authenticated
+                ? new ClaimsPrincipal(new ClaimsIdentity(new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, "user-1"),
+                    new Claim(ClaimTypes.Email, "person@example.com")
+                }, "TestAuth"))
+                : new ClaimsPrincipal(new ClaimsIdentity())
+        };
+
         var controllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext(),
+            HttpContext = httpContext,
             RouteData = new RouteData()
         };
         controller.ControllerContext = controllerContext;
@@ -297,9 +450,21 @@ public sealed class AccountControllerTests
         public IdentitySignInResult PasswordSignInResult { get; set; } = IdentitySignInResult.Failed;
         public IdentityUser SignedInUser { get; private set; }
         public ExternalLoginInfo ExternalLoginInfo { get; set; }
+        public IEnumerable<AuthenticationScheme> ExternalSchemes { get; set; } = Array.Empty<AuthenticationScheme>();
+        public string LastConfigureProvider { get; private set; }
+        public int SignOutCalls { get; private set; }
 
         public override Task<IEnumerable<AuthenticationScheme>> GetExternalAuthenticationSchemesAsync() =>
-            Task.FromResult<IEnumerable<AuthenticationScheme>>(Array.Empty<AuthenticationScheme>());
+            Task.FromResult(ExternalSchemes);
+
+        public override AuthenticationProperties ConfigureExternalAuthenticationProperties(
+            string provider,
+            string redirectUrl,
+            string userId = null)
+        {
+            LastConfigureProvider = provider;
+            return new AuthenticationProperties { RedirectUri = redirectUrl };
+        }
 
         public override Task<ExternalLoginInfo> GetExternalLoginInfoAsync(string expectedXsrf = null) =>
             Task.FromResult(ExternalLoginInfo);
@@ -333,9 +498,15 @@ public sealed class AccountControllerTests
             LastIsPersistent = isPersistent;
             return Task.CompletedTask;
         }
+
+        public override Task SignOutAsync()
+        {
+            SignOutCalls++;
+            return Task.CompletedTask;
+        }
     }
 
-    private sealed class TestClaimsPrincipalFactory : IUserClaimsPrincipalFactory<IdentityUser>
+        private sealed class TestClaimsPrincipalFactory : IUserClaimsPrincipalFactory<IdentityUser>
     {
         public Task<ClaimsPrincipal> CreateAsync(IdentityUser user) =>
             Task.FromResult(new ClaimsPrincipal(new ClaimsIdentity()));
