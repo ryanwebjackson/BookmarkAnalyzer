@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using NUnit.Framework;
 using IdentitySignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
@@ -296,6 +297,10 @@ public sealed class AccountControllerTests
     [Test]
     public async Task ExternalLogin_WhenProviderConfigured_ReturnsChallengeForThatProvider()
     {
+        var mockUrlHelper = new Mock<IUrlHelper>();
+        mockUrlHelper
+            .Setup(x => x.Action(It.IsAny<UrlActionContext>()))
+            .Returns("http://localhost/mocked-url");
         var signInManager = new TestSignInManager
         {
             ExternalSchemes = new[]
@@ -304,6 +309,7 @@ public sealed class AccountControllerTests
             }
         };
         var controller = CreateController(new TestUserManager(), signInManager, authenticated: false);
+        controller.Url = mockUrlHelper.Object;
 
         var result = await controller.ExternalLogin("Google", "/Analyze");
 
