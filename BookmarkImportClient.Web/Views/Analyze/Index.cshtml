@@ -1,15 +1,15 @@
 @model BookmarkImportClient.Web.Models.AnalyzeViewModel
 @{
-    ViewData["Title"] = "Analyze Bookmarks";
+    ViewData["Title"] = "Bookmark Analysis";
 }
 
 <div class="container">
-    <h2>Analyze Bookmarks</h2>
+    <h1>Bookmark Analysis</h1>
 
     @if (!Model.HasUpload)
     {
         <div class="alert alert-info">
-            <p>No bookmarks uploaded yet.</p>
+            <p id="no-upload">Upload a bookmark export to see its analysis.</p>
             <p><a href="/">Upload a bookmarks file</a> to get started.</p>
         </div>
     }
@@ -63,7 +63,7 @@
         }
         else
         {
-            <p>No duplicates found.</p>
+            <p id="no-duplicates">No duplicates found.</p>
         }
 
         <h2 class="mt-4">Invalid Bookmarks</h2>
@@ -86,7 +86,7 @@
         }
         else
         {
-            <p>No invalid bookmarks found.</p>
+            <p id="no-invalid-bookmarks">No invalid bookmarks found.</p>
         }
 
         <p class="mt-3">
