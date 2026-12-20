@@ -88,7 +88,7 @@ namespace BookmarkImportClient.Web.Controllers
             return RedirectToAction(nameof(Browse));
         }
 
-        private async Task<(string? Key, UploadedBookmarkData? Upload)> LoadAsync()
+        private async Task<(string Key, UploadedBookmarkData Upload)> LoadAsync()
         {
             var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
             if (string.IsNullOrEmpty(key)) return (null, null);
@@ -159,7 +159,7 @@ namespace BookmarkImportClient.Web.Controllers
             }
         }
 
-        private static BookmarkFolder? FindParentFolder(BookmarkFolder root, BookmarkLink link)
+        private static BookmarkFolder FindParentFolder(BookmarkFolder root, BookmarkLink link)
         {
             if (root.Contains(link)) return root;
             foreach (var item in root)
@@ -171,7 +171,7 @@ namespace BookmarkImportClient.Web.Controllers
             return null;
         }
 
-        private static BookmarkFolder? FindFolderByKey(BookmarkFolder root, string? key)
+        private static BookmarkFolder FindFolderByKey(BookmarkFolder root, string key)
         {
             if (string.IsNullOrEmpty(key)) return root;
             var parts = key.Split(':', 2);
