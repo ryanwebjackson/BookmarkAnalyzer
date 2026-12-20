@@ -126,6 +126,118 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(result, Is.TypeOf<BadRequestObjectResult>());
         }
 
+        // --- NEW: Get tests ---
+
+        private static (UploadFilesController Controller, TestSession Session,
+            BookmarkImportClient.Web.Services.UploadedBookmarkStore Store,
+            MemoryCache Cache) CreateGetController()
+        {
+            var cache = new MemoryCache(new MemoryCacheOptions());
+            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var session = new TestSession();
+            var controller = new UploadFilesController(
+                new NetscapeBookmarkFileLoader(),
+                store)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { Session = session }
+                }
+            };
+            return (controller, session, store, cache);
+        }
+
+        [Test]
+        public async Task Get_NoUploadInSession_RedirectsToHome()
+        {
+            var (controller, _, _, cache) = CreateGetController();
+            using (cache)
+            {
+                var result = await controller.Get();
+
+                Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+                Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
+                Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+            }
+        }
+
+        [Test]
+        public async Task Get_SessionKeyExistsButStoreEmpty_ReturnsNoDataView()
+        {
+            var (controller, session, _, cache) = CreateGetController();
+            using (cache)
+            {
+                session.SetString(
+                    BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey,
+                    "missing-upload-id");
+
+                var result = await controller.Get();
+
+                Assert.That(result, Is.TypeOf<ViewResult>());
+                Assert.That(((ViewResult)result).ViewName, Is.EqualTo("NoData"));
+            }
+        }
+
+        [Test]
+        public async Task Get_WithUploadedData_ReturnsReadViewWithThatData()
+        {
+            var (controller, session, store, cache) = CreateGetController();
+            using (cache)
+            {
+                const string uploadId = "upload-123";
+                session.SetString(
+                    BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey,
+                    uploadId);
+
+                var expected = new BookmarkImportClient.Web.Models.UploadedBookmarkData
+                {
+                    FileNames = "bookmarks.html",
+                    FileSize = 1234,
+                    UploadedAtUtc = System.DateTimeOffset.UtcNow,
+                    BookmarkFiles = new List<BookmarksManager.BookmarkFolder>()
+                };
+                await store.SaveAsync(uploadId, expected);
+
+                var result = await controller.Get();
+
+                Assert.That(result, Is.TypeOf<ViewResult>());
+                Assert.That(((ViewResult)result).ViewName, Is.EqualTo("Read"));
+                Assert.That(((ViewResult)result).Model, Is.SameAs(expected));
+            }
+        }
+
+        [Test]
+        public async Task Get_AfterPost_ReturnsReadViewWithPostedData()
+        {
+            // End-to-end within one session: Post then Get, same session + store.
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var session = new TestSession();
+            var controller = new UploadFilesController(
+                new NetscapeBookmarkFileLoader(),
+                store)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { Session = session }
+                }
+            };
+
+            var postResult = await controller.Post(new List<IFormFile>
+            {
+                CreateFormFile(FlatBookmarksHtml, "bookmarks.html")
+            });
+            Assert.That(postResult, Is.TypeOf<RedirectToActionResult>());
+
+            var getResult = await controller.Get();
+
+            Assert.That(getResult, Is.TypeOf<ViewResult>());
+            Assert.That(((ViewResult)getResult).ViewName, Is.EqualTo("Read"));
+            var data = (BookmarkImportClient.Web.Models.UploadedBookmarkData)((ViewResult)getResult).Model;
+            Assert.That(data.FileNames, Is.EqualTo("bookmarks.html"));
+            Assert.That(new BookmarkAnalysisService().Analyze(data.BookmarkFiles).LinkCount, Is.EqualTo(3));
+        }
+
         private sealed class TestSession : ISession
         {
             private readonly Dictionary<string, byte[]> _values = new();
