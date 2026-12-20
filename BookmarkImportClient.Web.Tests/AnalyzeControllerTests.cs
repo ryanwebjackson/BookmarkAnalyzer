@@ -45,7 +45,7 @@ namespace BookmarkImportClient.Web.Tests
             };
         }
 
-        private static AnalyzeController BuildController(UploadedBookmarkData? upload)
+        private static AnalyzeController BuildController(UploadedBookmarkData upload)
         {
             var store = new FakeUploadedBookmarkStore(upload);
             var controller = new AnalyzeController(
@@ -223,14 +223,14 @@ namespace BookmarkImportClient.Web.Tests
         // Hand-written fake — no Moq needed
         private sealed class FakeUploadedBookmarkStore : IUploadedBookmarkStore
 {
-    private readonly UploadedBookmarkData? _upload;
+    private readonly UploadedBookmarkData _upload;
 
-    public FakeUploadedBookmarkStore(UploadedBookmarkData? upload)
+    public FakeUploadedBookmarkStore(UploadedBookmarkData upload)
     {
         _upload = upload;
     }
 
-    public Task<UploadedBookmarkData?> GetAsync(string key, CancellationToken cancellationToken = default)
+    public Task<UploadedBookmarkData> GetAsync(string key, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_upload);
     }
