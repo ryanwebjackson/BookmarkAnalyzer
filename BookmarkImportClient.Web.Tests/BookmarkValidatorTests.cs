@@ -35,7 +35,7 @@ namespace BookmarkImportClient.Web.Tests
         [TestCase(null)]
         [TestCase("")]
         [TestCase("   ")]
-        public void Validate_MissingTitle_ReturnsTitleError(string? title)
+        public void Validate_MissingTitle_ReturnsTitleError(string title)
         {
             var result = _validator.Validate(title!, "https://example.com");
 
@@ -46,7 +46,7 @@ namespace BookmarkImportClient.Web.Tests
         [TestCase(null)]
         [TestCase("")]
         [TestCase("   ")]
-        public void Validate_MissingUrl_ReturnsUrlRequiredError(string? url)
+        public void Validate_MissingUrl_ReturnsUrlRequiredError(string url)
         {
             var result = _validator.Validate("Example", url!);
 
