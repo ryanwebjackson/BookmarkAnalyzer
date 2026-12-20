@@ -5,7 +5,7 @@ namespace BookmarkImportClient.Web.Services
 {
     public sealed class BookmarkValidator
     {
-        public BookmarkValidationResult Validate(string? title, string? url)
+        public BookmarkValidationResult Validate(string title, string url)
         {
             var errors = new List<string>();
 
