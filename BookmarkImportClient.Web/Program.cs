@@ -9,6 +9,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Services;
 using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
@@ -118,6 +120,10 @@ builder.Services.AddSession(options =>
 {
     options.Cookie.IsEssential = false;
 });
+builder.Services.AddScoped<NetscapeBookmarkFileLoader>();
+builder.Services.AddScoped<IUploadedBookmarkStore, UploadedBookmarkStore>();
+builder.Services.AddScoped<BookmarkAnalysisService>();
+builder.Services.AddScoped<BookmarkValidator>();
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
 var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "InMemory";

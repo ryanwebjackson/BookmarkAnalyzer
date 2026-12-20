@@ -1,9 +1,10 @@
+using System.Linq;
 using System.Threading.Tasks;
+using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Models;
+using BookmarkImportClient.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using BookmarkImportClient.Web.Models;
-using BookmarkDataProcessor;
-using BookmarkImportClient.Web.Services;
 
 namespace BookmarkImportClient.Web.Controllers
 {
@@ -11,43 +12,72 @@ namespace BookmarkImportClient.Web.Controllers
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
         private readonly BookmarkAnalysisService _analysisService;
+        private readonly BookmarkValidator _validator;
 
-        public AnalyzeController(IUploadedBookmarkStore bookmarkStore, BookmarkAnalysisService analysisService)
+        public AnalyzeController(
+            IUploadedBookmarkStore bookmarkStore,
+            BookmarkAnalysisService analysisService,
+            BookmarkValidator validator)
         {
             _bookmarkStore = bookmarkStore;
             _analysisService = analysisService;
+            _validator = validator;
         }
 
+        [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {
-            var uploadKey = HttpContext.Session.GetString(
-                UploadedBookmarkStore.SessionKey);
-            if (string.IsNullOrEmpty(uploadKey))
+            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            if (string.IsNullOrEmpty(key))
             {
-                return View(new AnalyzeViewModel());
+                return View(new AnalyzeViewModel { HasUpload = false });
             }
 
-            var upload = await _bookmarkStore.GetAsync(uploadKey, HttpContext.RequestAborted);
-            if (upload == null)
+            var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
+            if (upload is null)
             {
-                return View(new AnalyzeViewModel());
+                return View(new AnalyzeViewModel { HasUpload = false });
             }
 
-            // Analysis is derived from the stored bookmark files on every request and is never stored.
+            // Real service: takes the raw folders, recomputed every time
             var analysis = _analysisService.Analyze(upload.BookmarkFiles);
 
-            return View(new AnalyzeViewModel
+            var invalidBookmarks = upload.BookmarkFiles
+                .SelectMany((file, fileIndex) => file.AllLinks
+                    .Select((link, linkIndex) => new
+                    {
+                        FileIndex = fileIndex,
+                        LinkIndex = linkIndex,
+                        Link = link,
+                        Validation = _validator.Validate(link.Title, link.Url)
+                    }))
+                .Where(x => !x.Validation.IsValid)
+                .Select(x => new InvalidBookmarkItem
+                {
+                    FileIndex = x.FileIndex,
+                    LinkIndex = x.LinkIndex,
+                    Title = x.Link.Title ?? string.Empty,
+                    Url = x.Link.Url ?? string.Empty,
+                    Errors = x.Validation.Errors.ToList()
+                })
+                .ToList();
+
+            var model = new AnalyzeViewModel
             {
                 HasUpload = true,
                 FileNames = upload.FileNames,
                 FileSize = upload.FileSize,
-                UploadedAtUtc = upload.UploadedAtUtc,
+                UploadedAtUtc = upload.UploadedAtUtc.UtcDateTime,
                 LinkCount = analysis.LinkCount,
                 EarliestBookmarkDate = analysis.EarliestBookmarkDate,
                 LatestBookmarkDate = analysis.LatestBookmarkDate,
                 DuplicateGroups = analysis.DuplicateGroups,
-                DuplicateCount = analysis.DuplicateCount
-            });
+                DuplicateCount = analysis.DuplicateGroups.Sum(g => g.Items.Count - 1),
+                InvalidBookmarks = invalidBookmarks,
+                InvalidCount = invalidBookmarks.Count
+            };
+
+            return View(model);
         }
     }
 }

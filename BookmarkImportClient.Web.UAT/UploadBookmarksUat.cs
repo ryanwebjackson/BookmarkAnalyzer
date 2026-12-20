@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -30,7 +31,7 @@ namespace BookmarkImportClient.Web.UAT
                 BaseURL = AppFixture.BaseUrl,
                 IgnoreHTTPSErrors = true
             };
-
+        
         [SetUp]
         public async Task SignInBeforeEachTest()
         {
@@ -40,6 +41,7 @@ namespace BookmarkImportClient.Web.UAT
             await Page.GetByLabel("Confirm password").FillAsync("Uat!SecurePassword123");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
         }
+        
 
         [Test]
         public async Task HomePage_ShowsTheUploadForm()

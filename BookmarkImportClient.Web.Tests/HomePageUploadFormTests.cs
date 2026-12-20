@@ -286,13 +286,13 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(response.Headers.Location?.Query, Does.Contain("client_id=google-test-client-id"));
         }
 
-        private static MultipartFormDataContent CreateBookmarkUpload()
+        private static MultipartFormDataContent CreateBookmarkUpload(string fileName = "bookmarks.html")
         {
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
             var content = new MultipartFormDataContent();
             var file = new ByteArrayContent(bytes);
             file.Headers.ContentType = new MediaTypeHeaderValue("text/html");
-            content.Add(file, "files", "bookmarks.html");
+            content.Add(file, "files", fileName);
             return content;
         }
 
@@ -339,6 +339,9 @@ namespace BookmarkImportClient.Web.Tests
         [Test]
         public async Task UploadForm_WithConsent_RedirectsToAnalysis()
         {
+            // Dynamic filename — generated once, used for upload AND assertion
+            var fileName = $"test-{Guid.NewGuid():N}.html";
+
             using var client = await CreateAuthenticatedClientAsync();
             var bytes = Encoding.UTF8.GetBytes(FlatBookmarksHtml);
             var homePage = await client.GetAsync("/");
@@ -351,7 +354,7 @@ namespace BookmarkImportClient.Web.Tests
             var authenticationCookie = GetCookieFromClient(client, ".BookmarkAnalyzer.Auth");
             SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie);
 
-            using var content = CreateBookmarkUpload();
+            using var content = CreateBookmarkUpload(fileName);
             content.Add(new StringContent(antiforgeryToken), "__RequestVerificationToken");
             var response = await client.PostAsync("/UploadFiles", content);
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
@@ -365,7 +368,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
             var analysisHtml = await analysisPage.Content.ReadAsStringAsync();
-            Assert.That(analysisHtml, Does.Contain("id=\"file-names\">bookmarks.html"));
+            Assert.That(analysisHtml, Does.Contain($"id=\"file-names\">{fileName}"));
             Assert.That(analysisHtml, Does.Contain($"id=\"file-size\">{bytes.Length} bytes"));
             Assert.That(analysisHtml, Does.Contain("id=\"uploaded-at\">"));
             Assert.That(analysisHtml, Does.Contain("id=\"link-count\">3"));

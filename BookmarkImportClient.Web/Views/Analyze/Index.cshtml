@@ -3,79 +3,94 @@
     ViewData["Title"] = "Bookmark Analysis";
 }
 
-<h1>Bookmark Analysis</h1>
-@if (!Model.HasUpload)
-{
-    <p id="no-upload">Upload a bookmark export to see its analysis.</p>
-    <p><a asp-controller="Home" asp-action="Index">Upload bookmarks</a></p>
-}
-else
-{
-    <h2>Latest upload</h2>
-    <dl class="dl-horizontal">
-        <dt>File</dt>
-        <dd id="file-names">@Model.FileNames</dd>
-        <dt>File size</dt>
-        <dd id="file-size">@Model.FileSize bytes</dd>
-        <dt>Uploaded at (UTC)</dt>
-        <dd id="uploaded-at">@Model.UploadedAtUtc.ToString("u")</dd>
-    </dl>
+<div class="container">
+    <h1>Bookmark Analysis</h1>
 
-    <h2>Summary</h2>
-    <dl class="dl-horizontal">
-        <dt>Links</dt>
-        <dd id="link-count">@Model.LinkCount</dd>
-        <dt>Bookmark date range</dt>
-        <dd id="bookmark-date-range">
-            @if (Model.EarliestBookmarkDate.HasValue)
-            {
-                <span id="earliest-bookmark-date">@Model.EarliestBookmarkDate.Value.ToString("u")</span>
-                <text> to </text>
-                <span id="latest-bookmark-date">@Model.LatestBookmarkDate.Value.ToString("u")</span>
-            }
-            else
-            {
-                <text>No bookmark dates are present in this export.</text>
-            }
-        </dd>
-    </dl>
-
-    <h2>Duplicates</h2>
-    @if (Model.DuplicateGroups.Count == 0)
+    @if (!Model.HasUpload)
     {
-        <p id="no-duplicates">No duplicate bookmarks found.</p>
+        <div class="alert alert-info">
+            <p id="no-upload">Upload a bookmark export to see its analysis.</p>
+            <p><a href="/">Upload a bookmarks file</a> to get started.</p>
+        </div>
     }
     else
     {
-        <p id="duplicate-summary">Found @Model.DuplicateCount duplicate bookmarks in @Model.DuplicateGroups.Count groups.</p>
-        <table class="table" id="duplicate-groups">
-            <thead>
-                <tr>
-                    <th>URL</th>
-                    <th>Count</th>
-                    <th>Titles / Dates</th>
-                </tr>
-            </thead>
-            <tbody>
+        <div class="card mb-3">
+            <div class="card-body">
+                <p><strong>File:</strong> <span id="file-names">@Model.FileNames</span></p>
+                <p><strong>Size:</strong> <span id="file-size">@Model.FileSize bytes</span></p>
+                @if (Model.UploadedAtUtc.HasValue)
+                {
+                    <p><strong>Uploaded:</strong> <span id="uploaded-at">@Model.UploadedAtUtc.Value.ToString("u")</span></p>
+                }
+                else
+                {
+                    <p><strong>Uploaded:</strong> <span id="uploaded-at"></span></p>
+                }
+                <p><strong>Links:</strong> <span id="link-count">@Model.LinkCount</span></p>
+                <p><strong>Duplicates:</strong> <span id="duplicate-count">@Model.DuplicateCount</span></p>
+                <p><strong>Invalid:</strong> <span id="invalid-count">@Model.InvalidCount</span></p>
+                @if (Model.EarliestBookmarkDate.HasValue)
+                {
+                    <p><strong>Earliest:</strong> <span id="earliest-bookmark-date">@Model.EarliestBookmarkDate.Value.ToString("u")</span></p>
+                }
+                @if (Model.LatestBookmarkDate.HasValue)
+                {
+                    <p><strong>Latest:</strong> <span id="latest-bookmark-date">@Model.LatestBookmarkDate.Value.ToString("u")</span></p>
+                }
+            </div>
+        </div>
+
+        <p><a class="btn btn-primary" href="/Bookmarks/Browse">Browse &amp; Edit Bookmarks</a></p>
+
+        <h2>Duplicate URLs</h2>
+        @if (Model.DuplicateGroups.Any())
+        {
+            <ul id="duplicate-groups">
                 @foreach (var group in Model.DuplicateGroups)
                 {
-                    <tr>
-                        <td><a href="@group.DisplayUrl" target="_blank" rel="noopener">@group.DisplayUrl</a></td>
-                        <td>@group.Count</td>
-                        <td>
-                            <ul>
-                                @foreach (var item in group.Items)
-                                {
-                                    <li>@item.Title — @(item.Added?.ToString("u") ?? "No date")</li>
-                                }
-                            </ul>
-                        </td>
-                    </tr>
+                    <li>
+                        <strong>@group.NormalizedUrl</strong> (@group.Items.Count)
+                        <ul>
+                            @foreach (var item in group.Items)
+                            {
+                                <li>@item.Title — @item.Url</li>
+                            }
+                        </ul>
+                    </li>
                 }
-            </tbody>
-        </table>
-    }
+            </ul>
+        }
+        else
+        {
+            <p id="no-duplicates">No duplicates found.</p>
+        }
 
-    <p>The export's filesystem creation date is not included in browser uploads. The bookmark date range comes from dates recorded in the export.</p>
-    <p><a asp-controller="Home" asp-action="Index">Upload another file</a></p>
-}
+        <h2 class="mt-4">Invalid Bookmarks</h2>
+        @if (Model.InvalidBookmarks.Any())
+        {
+            <ul id="invalid-bookmarks">
+                @foreach (var item in Model.InvalidBookmarks)
+                {
+                    <li>
+                        <strong>@item.Title</strong> — @item.Url
+                        <ul>
+                            @foreach (var error in item.Errors)
+                            {
+                                <li>@error</li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p id="no-invalid-bookmarks">No invalid bookmarks found.</p>
+        }
+
+        <p class="mt-3">
+            <a href="/" class="btn btn-secondary">Upload another file</a>
+        </p>
+    }
+</div>

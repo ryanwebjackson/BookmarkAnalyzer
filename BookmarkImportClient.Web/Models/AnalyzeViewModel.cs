@@ -4,24 +4,41 @@ using BookmarkDataProcessor;
 
 namespace BookmarkImportClient.Web.Models
 {
-    public sealed class AnalyzeViewModel
+    public class AnalyzeViewModel
     {
-        public bool HasUpload { get; init; }
+        public bool HasUpload { get; set; }
 
-        public string FileNames { get; init; } = string.Empty;
+        public string FileNames { get; set; } = string.Empty;
 
-        public long FileSize { get; init; }
+        public long FileSize { get; set; }
 
-        public DateTimeOffset UploadedAtUtc { get; init; }
+        public DateTime? UploadedAtUtc { get; set; }
 
-        public int LinkCount { get; init; }
+        public int LinkCount { get; set; }
 
-        public DateTime? EarliestBookmarkDate { get; init; }
+        public DateTime? EarliestBookmarkDate { get; set; }
 
-        public DateTime? LatestBookmarkDate { get; init; }
+        public DateTime? LatestBookmarkDate { get; set; }
 
-        public List<DuplicateGroup> DuplicateGroups { get; init; } = new();
+        public List<DuplicateGroup> DuplicateGroups { get; set; } = new();
 
-        public int DuplicateCount { get; init; }
+        public int DuplicateCount { get; set; }
+
+        public List<InvalidBookmarkItem> InvalidBookmarks { get; set; } = new();
+
+        public int InvalidCount { get; set; }
+    }
+
+    public class InvalidBookmarkItem
+    {
+        public int FileIndex { get; set; }
+
+        public int LinkIndex { get; set; }
+
+        public string Title { get; set; } = string.Empty;
+
+        public string Url { get; set; } = string.Empty;
+
+        public List<string> Errors { get; set; } = new();
     }
 }
