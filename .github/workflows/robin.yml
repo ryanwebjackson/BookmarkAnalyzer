@@ -1,0 +1,25 @@
+name: Robin
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    uses: antongulin/robin/.github/workflows/review.yml@a31f9735129fc4945d216aa6dd6b68a98209820a
+    secrets:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      # The three Robin secrets:
+      # In your repo, go to Settings → Secrets and variables → Actions and add:
+      # LLM_API_KEY — your provider API key.
+      # LLM_BASE_URL — the provider's OpenAI-compatible base URL.
+      # LLM_MODEL — the model to review with.
