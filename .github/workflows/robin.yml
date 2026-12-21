@@ -2,7 +2,7 @@ name: Robin
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review]
   issue_comment:
     types: [created]
 
@@ -14,8 +14,6 @@ permissions:
 jobs:
   review:
     uses: antongulin/robin/.github/workflows/review.yml@a31f9735129fc4945d216aa6dd6b68a98209820a
-    with:
-      review-on-synchronize: true
     secrets:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
