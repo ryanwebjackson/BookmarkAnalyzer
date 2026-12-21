@@ -1,4 +1,6 @@
 @model BookmarkImportClient.Web.Models.RegisterViewModel
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
 @{
     ViewData["Title"] = "Create account";
 }
