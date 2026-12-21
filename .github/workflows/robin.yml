@@ -18,3 +18,8 @@ jobs:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
       LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      # The three Robin secrets:
+      # In your repo, go to Settings → Secrets and variables → Actions and add:
+      # LLM_API_KEY — your provider API key.
+      # LLM_BASE_URL — the provider's OpenAI-compatible base URL.
+      # LLM_MODEL — the model to review with.
