@@ -5,6 +5,7 @@ on:
     types: [opened, reopened, ready_for_review]
   issue_comment:
     types: [created]
+    # Comment out or delete 'issue_comment' trigger if it becomes obtrusive. 
 
 permissions:
   actions: read
