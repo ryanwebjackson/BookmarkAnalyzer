@@ -36,6 +36,17 @@
         </div>
     </div>
 </form>
+@{
+    var providers = await SignInManager.GetExternalAuthenticationSchemesAsync();
+}
+@foreach (var provider in providers)
+{
+    <form asp-controller="Account" asp-action="ExternalLogin"
+          asp-route-returnUrl="@Model.ReturnUrl" method="post">
+        <button type="submit" class="btn btn-default">Continue with @provider.DisplayName</button>
+        <input type="hidden" name="provider" value="@provider.Name" />
+    </form>
+}
 <p>Already have an account? <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>.</p>
 
 @section Scripts {
