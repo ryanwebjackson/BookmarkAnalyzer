@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Export";
+}
+
+<h1>Export</h1>
+
+<div class="alert alert-info" role="alert">
+    Your bookmarks will be exported as a single file, <strong>bookmarks.html</strong>,
+    which can be imported into your browser. If you uploaded multiple files at
+    one time, their bookmarks will be flattened into that single file. Folder
+    structure within each file is preserved.
+</div>
+
+<div id="export-message" class="alert" role="alert" hidden></div>
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+<a id="export-button" asp-controller="Export" asp-action="Get" class="btn btn-primary">
+    Export bookmarks
+</a>
+
+<script>
+    document.getElementById('export-button').addEventListener('click', async function (event) {
+        event.preventDefault();
+
+        const button = event.currentTarget;
+        const message = document.getElementById('export-message');
+        message.hidden = true;
+        button.classList.add('disabled');
+
+        try {
+            const response = await fetch(button.href);
+            const disposition = response.headers.get('Content-Disposition');
+
+            if (!response.ok || !disposition) {
+                const error = (await response.text()).trim();
+                throw new Error(error && !error.startsWith('<')
+                    ? error
+                    : 'Export failed. Please try again.');
+            }
+
+            const blob = await response.blob();
+            const match = disposition.match(/filename="?([^";]+)"?/);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = match ? match[1] : 'bookmarks.html';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+
+            message.className = 'alert alert-success';
+            message.textContent = 'Export ready, check your downloads.';
+            message.hidden = false;
+        } catch (err) {
+            message.className = 'alert alert-danger';
+            message.textContent = err.message;
+            message.hidden = false;
+        } finally {
+            button.classList.remove('disabled');
+        }
+    });
+</script>
