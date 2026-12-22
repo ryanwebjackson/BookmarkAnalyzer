@@ -1,0 +1,22 @@
+name: debug
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Debug OpenRouter key wiring
+        env:
+          OR_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          echo "key length: ${#OR_KEY}"
+          case "$OR_KEY" in
+            sk-or-*) echo "prefix looks right" ;;
+            "") echo "key is EMPTY" ;;
+            *) echo "prefix is WRONG" ;;
+          esac
+          curl -s -o /dev/null -w "OpenRouter /key status: %{http_code}\n" \
+            -H "Authorization: Bearer $OR_KEY" \
+            https://openrouter.ai/api/v1/key
