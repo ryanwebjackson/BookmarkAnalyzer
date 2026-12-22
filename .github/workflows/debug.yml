@@ -7,6 +7,9 @@ on:
 
 jobs:
   check:
+    # Debug workflow for OpenRouter secret wiring.
+    # Set to false to disable; true to enable.  
+    if: true
     runs-on: ubuntu-latest
     steps:
       - name: Test Robin secrets end to end
