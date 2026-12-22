@@ -9,16 +9,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Debug OpenRouter key wiring
+      - name: Test Robin secrets end to end
         env:
           OR_KEY: ${{ secrets.LLM_API_KEY }}
+          OR_BASE: ${{ secrets.LLM_BASE_URL }}
+          OR_MODEL: ${{ secrets.LLM_MODEL }}
         run: |
-          echo "key length: ${#OR_KEY}"
-          case "$OR_KEY" in
-            sk-or-*) echo "prefix looks right" ;;
-            "") echo "key is EMPTY" ;;
-            *) echo "prefix is WRONG" ;;
-          esac
-          curl -s -o /dev/null -w "OpenRouter /key status: %{http_code}\n" \
+          echo "base url length: ${#OR_BASE}"
+          if [ "$OR_BASE" = "https://openrouter.ai/api/v1" ]; then
+            echo "base url is exactly OpenRouter"
+          else
+            echo "base url is NOT exactly OpenRouter"
+          fi
+          echo "model length: ${#OR_MODEL}"
+          payload=$(jq -n --arg m "$OR_MODEL" \
+            '{model: $m, messages: [{role: "user", content: "Say hi"}], max_tokens: 5}')
+          curl -sS --max-time 60 -w "\nchat status: %{http_code}\n" \
             -H "Authorization: Bearer $OR_KEY" \
-            https://openrouter.ai/api/v1/key
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "$OR_BASE/chat/completions"
