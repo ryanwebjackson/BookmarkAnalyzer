@@ -32,9 +32,15 @@ else
     <p><strong>Files:</strong> @Model.FileNames</p>
     <p><strong>Links:</strong> @Model.Bookmarks.Count</p>
     <p><a asp-controller="Analyze" asp-action="Index" class="btn btn-outline-secondary">Back to Analyze</a></p>
+    <p><a asp-controller="Export" asp-action="Get" class="btn">Export bookmarks</a></p>
 
     @if (Model.Bookmarks.Count == 0)
     {
+        <!--
+        TODO: Analyze if this situation (hasupload but 0 bookmarks) can happen or not.
+        If it can, move the above links for Analyze and Export into the Else block,
+        where we know we have bookmarks data.
+        -->
         <p>No bookmarks found.</p>
     }
     else
