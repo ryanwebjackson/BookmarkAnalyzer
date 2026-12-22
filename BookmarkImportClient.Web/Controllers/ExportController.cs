@@ -78,5 +78,12 @@ namespace BookmarkImportClient.Web.Controllers
 
             return File(stream.ToArray(), "text/html", "bookmarks.html");
         }
+
+        [HttpGet("Export/Index")]
+        public IActionResult Index()
+        {
+            return View();
+        }
+        
     }
 }
