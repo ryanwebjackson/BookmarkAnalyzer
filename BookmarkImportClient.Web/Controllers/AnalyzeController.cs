@@ -27,12 +27,13 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {
-            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key))
             {
                 return View(new AnalyzeViewModel { HasUpload = false });
             }
-
+            //TODO: Ensure that everywhere the bookmarkStore key is used,
+            // that it is updated to use this value (User.GetUploadKey()).
             var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
             if (upload is null)
             {
