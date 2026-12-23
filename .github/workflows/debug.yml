@@ -1,0 +1,34 @@
+name: debug
+
+on:
+  push:
+    paths:
+      - .github/workflows/debug.yml
+
+jobs:
+  check:
+    # Debug workflow for OpenRouter secret wiring.
+    # Set to false to disable; true to enable.  
+    if: true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test Robin secrets end to end
+        env:
+          OR_KEY: ${{ secrets.LLM_API_KEY }}
+          OR_BASE: ${{ secrets.LLM_BASE_URL }}
+          OR_MODEL: ${{ secrets.LLM_MODEL }}
+        run: |
+          echo "base url length: ${#OR_BASE}"
+          if [ "$OR_BASE" = "https://openrouter.ai/api/v1" ]; then
+            echo "base url is exactly OpenRouter"
+          else
+            echo "base url is NOT exactly OpenRouter"
+          fi
+          echo "model length: ${#OR_MODEL}"
+          payload=$(jq -n --arg m "$OR_MODEL" \
+            '{model: $m, messages: [{role: "user", content: "Say hi"}], max_tokens: 5}')
+          curl -sS --max-time 60 -w "\nchat status: %{http_code}\n" \
+            -H "Authorization: Bearer $OR_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "$OR_BASE/chat/completions"
