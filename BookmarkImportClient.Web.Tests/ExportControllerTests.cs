@@ -73,7 +73,7 @@ namespace BookmarkImportClient.Web.Tests
             params BookmarkFolder[] bookmarkFiles)
         {
             const string uploadId = "upload-123";
-            session.SetString(CacheUploadedBookmarkStore.SessionKey, uploadId);
+            session.SetString(Constants.SessionKey, uploadId);
             await store.SaveAsync(uploadId, new UploadedBookmarkData
             {
                 FileNames = "bookmarks.html",
@@ -116,7 +116,7 @@ namespace BookmarkImportClient.Web.Tests
             var (controller, session, _, cache) = CreateController();
             using (cache)
             {
-                session.SetString(CacheUploadedBookmarkStore.SessionKey, "missing-upload-id");
+                session.SetString(Constants.SessionKey, "missing-upload-id");
 
                 var result = await controller.Get();
 

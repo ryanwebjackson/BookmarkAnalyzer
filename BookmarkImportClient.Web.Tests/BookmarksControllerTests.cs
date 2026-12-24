@@ -38,7 +38,7 @@ public class BookmarksControllerTests
         var httpContext = new DefaultHttpContext { Session = new TestSession() };
         if (withSessionKey)
         {
-            httpContext.Session.SetString(CacheUploadedBookmarkStore.SessionKey, SessionKeyValue);
+            httpContext.Session.SetString(Constants.SessionKey, SessionKeyValue);
         }
 
         return new BookmarksController(store, new BookmarkValidator())
@@ -511,6 +511,19 @@ public class BookmarksControllerTests
         public string LastSavedKey { get; private set; }
         public string LastRequestedKey { get; private set; }
 
+        public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            if (SaveCount > 0 || _upload is not null)
+            {
+                LastRequestedKey = uploadId;
+                return Task.FromResult(true);
+            }
+            else
+            {
+                return Task.FromResult(false);
+            }
+        }
+
         public Task<UploadedBookmarkData> GetAsync(string uploadId, CancellationToken cancellationToken = default)
         {
             LastRequestedKey = uploadId;
@@ -523,6 +536,7 @@ public class BookmarksControllerTests
             LastSavedKey = uploadId;
             return Task.CompletedTask;
         }
+
     }
 
     private sealed class NullTempDataProvider : ITempDataProvider

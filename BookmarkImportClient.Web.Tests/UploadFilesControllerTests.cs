@@ -68,7 +68,7 @@ namespace BookmarkImportClient.Web.Tests
             };
             var result = await controller.Post(files.ToList());
             var data = await store.GetAsync(
-                session.GetString(BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey) ?? string.Empty);
+                session.GetString(Constants.SessionKey) ?? string.Empty);
             return (result, data);
         }
 
@@ -168,7 +168,7 @@ namespace BookmarkImportClient.Web.Tests
             using (cache)
             {
                 session.SetString(
-                    BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey,
+                    Constants.SessionKey,
                     "missing-upload-id");
 
                 var result = await controller.Get();
@@ -186,7 +186,7 @@ namespace BookmarkImportClient.Web.Tests
             {
                 const string uploadId = "upload-123";
                 session.SetString(
-                    BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey,
+                    Constants.SessionKey,
                     uploadId);
 
                 var expected = new BookmarkImportClient.Web.Models.UploadedBookmarkData
