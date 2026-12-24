@@ -53,10 +53,10 @@ namespace BookmarkImportClient.Web.Tests
                 new MemoryStream(Encoding.UTF8.GetBytes(html)));
 
         private static (ExportController Controller, TestSession Session,
-            UploadedBookmarkStore Store, MemoryCache Cache) CreateController()
+            CacheUploadedBookmarkStore Store, MemoryCache Cache) CreateController()
         {
             var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new UploadedBookmarkStore(cache);
+            var store = new CacheUploadedBookmarkStore(cache);
             var session = new TestSession();
             var controller = new ExportController(store)
             {
@@ -69,11 +69,11 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         private static async Task SeedAsync(
-            TestSession session, UploadedBookmarkStore store,
+            TestSession session, CacheUploadedBookmarkStore store,
             params BookmarkFolder[] bookmarkFiles)
         {
             const string uploadId = "upload-123";
-            session.SetString(UploadedBookmarkStore.SessionKey, uploadId);
+            session.SetString(CacheUploadedBookmarkStore.SessionKey, uploadId);
             await store.SaveAsync(uploadId, new UploadedBookmarkData
             {
                 FileNames = "bookmarks.html",
@@ -116,7 +116,7 @@ namespace BookmarkImportClient.Web.Tests
             var (controller, session, _, cache) = CreateController();
             using (cache)
             {
-                session.SetString(UploadedBookmarkStore.SessionKey, "missing-upload-id");
+                session.SetString(CacheUploadedBookmarkStore.SessionKey, "missing-upload-id");
 
                 var result = await controller.Get();
 

@@ -55,7 +55,7 @@ namespace BookmarkImportClient.Web.Tests
 
             var httpContext = new DefaultHttpContext();
             httpContext.Session = new TestSession();
-            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, "test-key");
+            httpContext.Session.SetString(CacheUploadedBookmarkStore.SessionKey, "test-key");
             controller.ControllerContext = new ControllerContext
             {
                 HttpContext = httpContext

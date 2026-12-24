@@ -38,7 +38,7 @@ public class BookmarksControllerTests
         var httpContext = new DefaultHttpContext { Session = new TestSession() };
         if (withSessionKey)
         {
-            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, SessionKeyValue);
+            httpContext.Session.SetString(CacheUploadedBookmarkStore.SessionKey, SessionKeyValue);
         }
 
         return new BookmarksController(store, new BookmarkValidator())

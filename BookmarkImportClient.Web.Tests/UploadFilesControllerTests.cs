@@ -55,7 +55,7 @@ namespace BookmarkImportClient.Web.Tests
             BookmarkImportClient.Web.Models.UploadedBookmarkData Data)> PostAsync(params IFormFile[] files)
         {
             using var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
@@ -68,7 +68,7 @@ namespace BookmarkImportClient.Web.Tests
             };
             var result = await controller.Post(files.ToList());
             var data = await store.GetAsync(
-                session.GetString(BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey) ?? string.Empty);
+                session.GetString(BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey) ?? string.Empty);
             return (result, data);
         }
 
@@ -129,11 +129,11 @@ namespace BookmarkImportClient.Web.Tests
         // --- NEW: Get tests ---
 
         private static (UploadFilesController Controller, TestSession Session,
-            BookmarkImportClient.Web.Services.UploadedBookmarkStore Store,
+            BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore Store,
             MemoryCache Cache) CreateGetController()
         {
             var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
@@ -168,7 +168,7 @@ namespace BookmarkImportClient.Web.Tests
             using (cache)
             {
                 session.SetString(
-                    BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey,
+                    BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey,
                     "missing-upload-id");
 
                 var result = await controller.Get();
@@ -186,7 +186,7 @@ namespace BookmarkImportClient.Web.Tests
             {
                 const string uploadId = "upload-123";
                 session.SetString(
-                    BookmarkImportClient.Web.Services.UploadedBookmarkStore.SessionKey,
+                    BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore.SessionKey,
                     uploadId);
 
                 var expected = new BookmarkImportClient.Web.Models.UploadedBookmarkData
@@ -211,7 +211,7 @@ namespace BookmarkImportClient.Web.Tests
         {
             // End-to-end within one session: Post then Get, same session + store.
             using var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),

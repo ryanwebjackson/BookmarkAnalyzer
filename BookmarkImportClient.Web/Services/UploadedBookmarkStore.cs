@@ -6,20 +6,13 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace BookmarkImportClient.Web.Services
 {
-    public interface IUploadedBookmarkStore
-    {
-        Task SaveAsync(string uploadId, UploadedBookmarkData data, CancellationToken cancellationToken = default);
 
-        Task<UploadedBookmarkData> GetAsync(string uploadId, CancellationToken cancellationToken = default);
-    }
-
-    public sealed class UploadedBookmarkStore : IUploadedBookmarkStore
+    public sealed class CacheUploadedBookmarkStore : IUploadedBookmarkStore
     {
-        public const string SessionKey = "LatestBookmarkUpload";
         private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(30);
         private readonly IMemoryCache _cache;
 
-        public UploadedBookmarkStore(IMemoryCache cache)
+        public CacheUploadedBookmarkStore(IMemoryCache cache)
         {
             _cache = cache;
         }
@@ -36,6 +29,12 @@ namespace BookmarkImportClient.Web.Services
             cancellationToken.ThrowIfCancellationRequested();
             _cache.TryGetValue(GetCacheKey(uploadId), out UploadedBookmarkData data);
             return Task.FromResult(data);
+        }
+
+        public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(_cache.TryGetValue(GetCacheKey(uploadId), out _));
         }
 
         private static string GetCacheKey(string uploadId) => $"uploaded-bookmarks:{uploadId}";

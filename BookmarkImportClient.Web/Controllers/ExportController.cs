@@ -24,7 +24,7 @@ namespace BookmarkImportClient.Web.Controllers
         {
             // Same session key UploadFiles.Post saved under
             var sessionUploadKey = HttpContext.Session.GetString(
-                UploadedBookmarkStore.SessionKey);
+                CacheUploadedBookmarkStore.SessionKey);
             if (string.IsNullOrEmpty(sessionUploadKey))
             {
                 return RedirectToAction("Index", "Home");
