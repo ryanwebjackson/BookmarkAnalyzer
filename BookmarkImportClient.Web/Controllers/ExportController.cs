@@ -23,15 +23,14 @@ namespace BookmarkImportClient.Web.Controllers
         public async Task<IActionResult> Get()
         {
             // Same session key UploadFiles.Post saved under
-            var sessionUploadKey = HttpContext.Session.GetString(
-                CacheUploadedBookmarkStore.SessionKey);
-            if (string.IsNullOrEmpty(sessionUploadKey))
+            var uploadKey = User.GetUploadKey();
+            if (string.IsNullOrEmpty(uploadKey))
             {
                 return RedirectToAction("Index", "Home");
             }
 
             var data = await _bookmarkStore.GetAsync(
-                sessionUploadKey, HttpContext.RequestAborted);
+                uploadKey, HttpContext.RequestAborted);
             if (data?.BookmarkFiles is null || data.BookmarkFiles.Count == 0)
             {
                 return RedirectToAction("Index", "Home");
