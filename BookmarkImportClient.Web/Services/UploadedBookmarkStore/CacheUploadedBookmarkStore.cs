@@ -20,6 +20,10 @@ namespace BookmarkImportClient.Web.Services
         public Task SaveAsync(string uploadId, UploadedBookmarkData data, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
             _cache.Set(GetCacheKey(uploadId), data, CacheLifetime);
             return Task.CompletedTask;
         }
