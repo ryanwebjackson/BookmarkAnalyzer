@@ -226,6 +226,45 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(new BookmarkAnalysisService().Analyze(data.BookmarkFiles).LinkCount, Is.EqualTo(3));
         }
 
+        [Test]
+public async Task Post_TwoUsers_UploadsDoNotLeakBetweenAccounts()
+{
+    using var cache = new MemoryCache(new MemoryCacheOptions());
+    var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
+
+    var controllerA = new UploadFilesController(
+        new NetscapeBookmarkFileLoader(),
+        store
+    ).WithTestUser("user-a");
+    controllerA.ControllerContext.HttpContext.Session = new TestSession();
+
+    var controllerB = new UploadFilesController(
+        new NetscapeBookmarkFileLoader(),
+        store
+    ).WithTestUser("user-b");
+    controllerB.ControllerContext.HttpContext.Session = new TestSession();
+
+    await controllerA.Post(new List<IFormFile>
+    {
+        CreateFormFile(FlatBookmarksHtml, "a-bookmarks.html")
+    });
+
+    await controllerB.Post(new List<IFormFile>
+    {
+        CreateFormFile(NestedBookmarksHtml, "b-bookmarks.html")
+    });
+
+    var dataA = await store.GetAsync("user-a");
+    var dataB = await store.GetAsync("user-b");
+
+    Assert.That(dataA, Is.Not.Null);
+    Assert.That(dataB, Is.Not.Null);
+    Assert.That(dataA.FileNames, Is.EqualTo("a-bookmarks.html"));
+    Assert.That(dataB.FileNames, Is.EqualTo("b-bookmarks.html"));
+    Assert.That(new BookmarkAnalysisService().Analyze(dataA.BookmarkFiles).LinkCount, Is.EqualTo(3));
+    Assert.That(new BookmarkAnalysisService().Analyze(dataB.BookmarkFiles).LinkCount, Is.EqualTo(3));
+}
+
         private sealed class TestSession : ISession
         {
             private readonly Dictionary<string, byte[]> _values = new();
