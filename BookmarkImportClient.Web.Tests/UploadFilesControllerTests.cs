@@ -63,8 +63,8 @@ namespace BookmarkImportClient.Web.Tests
             ).WithTestUser();
             controller.ControllerContext.HttpContext.Session = session;
             var result = await controller.Post(files.ToList());
-            var data = await store.GetAsync(
-                session.GetString(Constants.SessionKey) ?? string.Empty);
+            var key = TestUserHelper.TestUserId;
+            var data = await store.GetAsync(key);
             return (result, data);
         }
 
