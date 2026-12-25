@@ -30,5 +30,24 @@ namespace BookmarkImportClient.Web.Tests
 
             return controller;
         }
+
+        public static TController WithTestUserAndSession<TController>(
+    this TController controller,
+    ISession session,
+    string userId = TestUserId)
+    where TController : ControllerBase
+{
+    controller.ControllerContext = new ControllerContext
+    {
+        HttpContext = new DefaultHttpContext
+        {
+            User = CreateUser(userId),
+            Session = session
+        }
+    };
+
+    return controller;
+    }
+        
     }
 }
