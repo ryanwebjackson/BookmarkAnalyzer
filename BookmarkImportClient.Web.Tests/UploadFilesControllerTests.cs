@@ -59,13 +59,9 @@ namespace BookmarkImportClient.Web.Tests
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
-                store)
-            {
-                ControllerContext = new ControllerContext
-                {
-                    HttpContext = new DefaultHttpContext { Session = session }
-                }
-            };
+                store
+            ).WithTestUser();
+            controller.ControllerContext.HttpContext.Session = session;
             var result = await controller.Post(files.ToList());
             var data = await store.GetAsync(
                 session.GetString(Constants.SessionKey) ?? string.Empty);
@@ -137,13 +133,9 @@ namespace BookmarkImportClient.Web.Tests
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
-                store)
-            {
-                ControllerContext = new ControllerContext
-                {
-                    HttpContext = new DefaultHttpContext { Session = session }
-                }
-            };
+                store
+            ).WithTestUser();
+            controller.ControllerContext.HttpContext.Session = session;
             return (controller, session, store, cache);
         }
 
@@ -215,13 +207,9 @@ namespace BookmarkImportClient.Web.Tests
             var session = new TestSession();
             var controller = new UploadFilesController(
                 new NetscapeBookmarkFileLoader(),
-                store)
-            {
-                ControllerContext = new ControllerContext
-                {
-                    HttpContext = new DefaultHttpContext { Session = session }
-                }
-            };
+                store
+            ).WithTestUser();
+            controller.ControllerContext.HttpContext.Session = session;
 
             var postResult = await controller.Post(new List<IFormFile>
             {
