@@ -52,6 +52,8 @@ namespace BookmarkImportClient.Web.Services
                 throw new ArgumentNullException(nameof(data));
             }
 
+            //TODO: Consider calling these both at the same time for efficiency. 
+            // The web app shouldn't care where the data is coming from. 
             await _cache.SaveAsync(uploadId, data, cancellationToken);
             await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
         }
@@ -66,5 +68,31 @@ namespace BookmarkImportClient.Web.Services
 
             return await _sqlServer.ExistsAsync(uploadId, cancellationToken);
         }
+
+        /// <summary>
+        /// Retry: copy whatever is in the cache for this upload
+        /// into SQL Server. Returns false if there is nothing cached to
+        /// persist, for example because it already expired.
+        /// </summary>
+        public async Task<bool> PersistAsync(
+            string uploadId, CancellationToken cancellationToken = default)
+        {
+            // Already persisted, nothing to do. This also covers the case
+            // where the cache entry has expired but SQL already has it.
+            if (await _sqlServer.ExistsAsync(uploadId, cancellationToken))
+            {
+                return true;
+            }
+
+            var data = await _cache.GetAsync(uploadId, cancellationToken);
+            if (data == null)
+            {
+                return false;
+            }
+
+            await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
+            return true;
+        }
+        
     }
 }
