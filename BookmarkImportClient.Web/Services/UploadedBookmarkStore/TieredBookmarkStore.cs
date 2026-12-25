@@ -5,9 +5,11 @@ using BookmarkImportClient.Web.Models;
 
 namespace BookmarkImportClient.Web.Services
 {
-    // BA-69: read-through chain. Cache first for speed, SQL Server
-    // second as the persistent fallback, so an upload survives a
-    // cache eviction or an app restart.
+    /// <summary>
+    /// BA-69: read-through chain. Cache first for speed, SQL Server
+    /// second as the persistent fallback, so an upload survives a
+    /// cache eviction or an app restart.
+    /// </summary>
     public sealed class TieredBookmarkStore : IUploadedBookmarkStore
     {
         private readonly CacheUploadedBookmarkStore _cache;
@@ -22,26 +24,26 @@ namespace BookmarkImportClient.Web.Services
         }
 
         public async Task<UploadedBookmarkData> GetAsync(
-            string userId, CancellationToken cancellationToken = default)
+            string uploadId, CancellationToken cancellationToken = default)
         {
-            var data = await _cache.GetAsync(userId, cancellationToken);
+            var data = await _cache.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
                 return data;
             }
 
-            data = await _sqlServer.GetAsync(userId, cancellationToken);
+            data = await _sqlServer.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
                 // Backfill the cache so the next read is fast again.
-                await _cache.SaveAsync(userId, data, cancellationToken);
+                await _cache.SaveAsync(uploadId, data, cancellationToken);
             }
 
             return data;
         }
 
         public async Task SaveAsync(
-            string userId,
+            string uploadId,
             UploadedBookmarkData data,
             CancellationToken cancellationToken = default)
         {
@@ -50,21 +52,19 @@ namespace BookmarkImportClient.Web.Services
                 throw new ArgumentNullException(nameof(data));
             }
 
-            // SQL first: it is the durable copy. If it fails, we do not
-            // want the cache holding data that was never persisted.
-            await _sqlServer.SaveAsync(userId, data, cancellationToken);
-            await _cache.SaveAsync(userId, data, cancellationToken);
+            await _cache.SaveAsync(uploadId, data, cancellationToken);
+            await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
         }
 
         public async Task<bool> ExistsAsync(
-            string userId, CancellationToken cancellationToken = default)
+            string uploadId, CancellationToken cancellationToken = default)
         {
-            if (await _cache.ExistsAsync(userId, cancellationToken))
+            if (await _cache.ExistsAsync(uploadId, cancellationToken))
             {
                 return true;
             }
 
-            return await _sqlServer.ExistsAsync(userId, cancellationToken);
+            return await _sqlServer.ExistsAsync(uploadId, cancellationToken);
         }
     }
 }
