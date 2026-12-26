@@ -27,6 +27,9 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {
+            // Set a value in session - trying get some failing tests to pass.
+            HttpContext.Session.SetString("SessionKeyKey", Constants.SessionKey);
+            
             var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key))
             {
