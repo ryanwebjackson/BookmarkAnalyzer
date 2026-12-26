@@ -55,6 +55,14 @@ namespace BookmarkImportClient.Web.Controllers
                 bookmarkFiles.Add(_fileLoader.Load(stream));
             }
 
+            // Not cirrently used for bookmakrs upload data. 
+            var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            if (string.IsNullOrEmpty(sessionUploadKey))
+            {
+                sessionUploadKey = System.Guid.NewGuid().ToString("N");
+                HttpContext.Session.SetString(Constants.SessionKey, sessionUploadKey);
+            }
+
             await _bookmarkStore.SaveAsync(User.GetUploadKey(), new UploadedBookmarkData
             {
                 FileNames = string.Join(", ", uploadedFiles.Select(file => file.FileName)),
