@@ -55,8 +55,9 @@ namespace BookmarkImportClient.Web.Controllers
                 bookmarkFiles.Add(_fileLoader.Load(stream));
             }
 
-            // Not cirrently used for bookmakrs upload data. 
-            var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            // Not currently used for bookmarks upload data.
+            // (Can be removed with dead code cleanup, but unit tests will have to be updated.)
+            var sessionUploadKey = HttpContext.Session.GetString(Constants.SessionKey);
             if (string.IsNullOrEmpty(sessionUploadKey))
             {
                 sessionUploadKey = System.Guid.NewGuid().ToString("N");
