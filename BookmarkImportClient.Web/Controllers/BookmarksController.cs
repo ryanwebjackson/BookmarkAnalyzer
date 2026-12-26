@@ -90,7 +90,7 @@ namespace BookmarkImportClient.Web.Controllers
 
         private async Task<(string Key, UploadedBookmarkData Upload)> LoadAsync()
         {
-            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key)) return (null, null);
             var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
             return (key, upload);

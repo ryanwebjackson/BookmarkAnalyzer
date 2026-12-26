@@ -10,12 +10,15 @@ using BookmarksManager;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
+using Moq;
 
 namespace BookmarkImportClient.Web.Tests
 {
     [TestFixture]
     public class AnalyzeControllerTests
     {
+        private IUploadedBookmarkStore uploadedBookmarkStore;
+
         private static BookmarkFolder BuildFolderWithLinks(params BookmarkLink[] links)
         {
             var root = new BookmarkFolder
@@ -45,17 +48,17 @@ namespace BookmarkImportClient.Web.Tests
             };
         }
 
-        private static AnalyzeController BuildController(UploadedBookmarkData upload)
+        private AnalyzeController BuildController(UploadedBookmarkData upload)
         {
-            var store = new FakeUploadedBookmarkStore(upload);
             var controller = new AnalyzeController(
-                store,
+                this.uploadedBookmarkStore,
                 new BookmarkAnalysisService(),
                 new BookmarkValidator());
 
             var httpContext = new DefaultHttpContext();
             httpContext.Session = new TestSession();
-            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, "test-key");
+            var newGuid = Guid.NewGuid().ToString();
+            httpContext.Session.SetString("SessionKey", newGuid);
             controller.ControllerContext = new ControllerContext
             {
                 HttpContext = httpContext
@@ -64,12 +67,35 @@ namespace BookmarkImportClient.Web.Tests
             return controller;
         }
 
+        [SetUp]
+        public void Setup()
+        {
+            var upload = BuildUpload(
+                new BookmarkLink
+                {
+                    Title = "Old",
+                    Url = "https://example.com/old",
+                    Added = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                },
+                new BookmarkLink
+                {
+                    Title = "New",
+                    Url = "https://example.com/new",
+                    Added = new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)
+                }
+            );
+            var uploadedBookmarkStoreMock = new Mock<IUploadedBookmarkStore>();
+            uploadedBookmarkStoreMock.Setup(s => s.GetAsync("test-key", It.IsAny<CancellationToken>()))
+                .Returns(Task.FromResult(upload));
+            this.uploadedBookmarkStore = uploadedBookmarkStoreMock.Object;
+        }
+
         [Test]
         public async Task Index_WithNoSessionKey_ReturnsEmptyViewModel()
         {
             // Arrange: no session key at all
             var controller = new AnalyzeController(
-                new FakeUploadedBookmarkStore(null),
+                this.uploadedBookmarkStore,
                 new BookmarkAnalysisService(),
                 new BookmarkValidator());
 
@@ -220,28 +246,6 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(model.LatestBookmarkDate, Is.EqualTo(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)));
         }
 
-        // Hand-written fake — no Moq needed
-        private sealed class FakeUploadedBookmarkStore : IUploadedBookmarkStore
-{
-    private readonly UploadedBookmarkData _upload;
-
-    public FakeUploadedBookmarkStore(UploadedBookmarkData upload)
-    {
-        _upload = upload;
-    }
-
-    public Task<UploadedBookmarkData> GetAsync(string key, CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(_upload);
-    }
-
-    public Task SaveAsync(string key, UploadedBookmarkData data, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-        }
-
-        
         // Minimal ISession for tests — avoids needing a real session store
         private sealed class TestSession : ISession
         {

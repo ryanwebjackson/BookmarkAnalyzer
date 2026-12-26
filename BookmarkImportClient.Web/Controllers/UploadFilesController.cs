@@ -26,7 +26,7 @@ namespace BookmarkImportClient.Web.Controllers
 
         [HttpPost("UploadFiles")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Post(List<IFormFile> files)
+        public async Task<IActionResult> Post(List<IFormFile> files, bool replaceExisting = false)
         {
             var consentFeature = HttpContext.Features.Get<ITrackingConsentFeature>();
             if (consentFeature is { CanTrack: false })
@@ -40,6 +40,13 @@ namespace BookmarkImportClient.Web.Controllers
                 return BadRequest("Upload at least one non-empty bookmark file.");
             }
 
+            // The home page asks for this, but it may have been loaded before the existing upload was saved.
+            if (!replaceExisting
+                && await _bookmarkStore.ExistsAsync(User.GetUploadKey(), HttpContext.RequestAborted))
+            {
+                return RedirectToAction("Index", "Home", new { confirmReplace = true });
+            }
+
             long size = uploadedFiles.Sum(f => f.Length);
             var bookmarkFiles = new List<BookmarkFolder>();
             foreach (var formFile in uploadedFiles)
@@ -48,14 +55,16 @@ namespace BookmarkImportClient.Web.Controllers
                 bookmarkFiles.Add(_fileLoader.Load(stream));
             }
 
-            var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            // Not currently used for bookmarks upload data.
+            // (Can be removed with dead code cleanup, but unit tests will have to be updated.)
+            var sessionUploadKey = HttpContext.Session.GetString(Constants.SessionKey);
             if (string.IsNullOrEmpty(sessionUploadKey))
             {
                 sessionUploadKey = System.Guid.NewGuid().ToString("N");
-                HttpContext.Session.SetString(UploadedBookmarkStore.SessionKey, sessionUploadKey);
+                HttpContext.Session.SetString(Constants.SessionKey, sessionUploadKey);
             }
 
-            await _bookmarkStore.SaveAsync(sessionUploadKey, new UploadedBookmarkData
+            await _bookmarkStore.SaveAsync(User.GetUploadKey(), new UploadedBookmarkData
             {
                 FileNames = string.Join(", ", uploadedFiles.Select(file => file.FileName)),
                 FileSize = size,
@@ -67,30 +76,16 @@ namespace BookmarkImportClient.Web.Controllers
         }
 
         [HttpGet("UploadFiles/Data")]
-public async Task<IActionResult> Get()
-{
-    // 1. Read the SAME key that Post() saved — do NOT generate a new Guid here
-    var sessionUploadKey = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
-    if (string.IsNullOrEmpty(sessionUploadKey))
-    {
-        // No upload yet in this session
-        return RedirectToAction("Index", "Home");
-        // Or if this is for your Read page: return View("NoData");
-    }
+        public async Task<IActionResult> Get()
+        {
+            var data = await _bookmarkStore.GetAsync(User.GetUploadKey(), HttpContext.RequestAborted);
+            if (data is null)
+            {
+                // Nothing uploaded yet, or the stored upload has expired
+                return RedirectToAction("Index", "Home");
+            }
 
-    // 2. Load with that key
-    var data = await _bookmarkStore.GetAsync(sessionUploadKey, HttpContext.RequestAborted);
-    if (data is null)
-    {
-        // Key exists but store has expired / been cleared (e.g. 30-min session expiry)
-        return View("NoData");
-        // Or: return NotFound("No uploaded bookmarks found for this session.");
-    }
-
-    // 3. Use it the same way Analyze does
-    return View("Read", data);
-    // Or for debugging / API: return Json(data);
-}
-        
+            return View("Read", data);
+        }
     }
 }

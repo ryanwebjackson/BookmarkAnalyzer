@@ -6,14 +6,24 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using BookmarkImportClient.Web.Models;
+using BookmarkImportClient.Web.Services;
 
 namespace BookmarkImportClient.Web.Controllers
 {
     public class HomeController : Controller
     {
-        [HttpGet]
-        public IActionResult Index()
+        private readonly IUploadedBookmarkStore _bookmarkStore;
+
+        public HomeController(IUploadedBookmarkStore bookmarkStore)
         {
+            _bookmarkStore = bookmarkStore;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Index(bool confirmReplace = false)
+        {
+            ViewData["HasUpload"] = await _bookmarkStore.ExistsAsync(User.GetUploadKey(), HttpContext.RequestAborted);
+            ViewData["ConfirmReplace"] = confirmReplace;
             return View();
         }
 
