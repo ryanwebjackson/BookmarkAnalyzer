@@ -360,6 +360,8 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
 
+            // This line will have to be removed or changed,
+            // if an aspnet session cookie is not set the correlating implementation method. 
             var sessionCookie = response.Headers.GetValues("Set-Cookie")
                 .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
                 .Split(';')[0];
