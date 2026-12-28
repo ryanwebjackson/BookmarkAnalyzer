@@ -1,0 +1,52 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "C#: Launch Startup Project",
+            "type": "dotnet",
+            "request": "launch",
+            "__csdevkitLaunchStartupProject": true
+        },
+        {
+            "name": "C#: BookmarkImportClient.Web",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/BookmarkImportClient.Web/BookmarkImportClient.Web.csproj",
+            "launchProfileName": "BookmarkImportClient.Web",
+            "launchConfigurationId": "BookmarkImportClient.Web"
+        },
+        {
+            "name": "C#: BookmarkDataProcessor.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/BookmarkImport.DataProcessor.Tests/BookmarkDataProcessor.Tests.csproj",
+            "launchProfileName": "BookmarkDataProcessor.Tests",
+            "launchConfigurationId": "BookmarkDataProcessor.Tests"
+        },
+        {
+            "name": "C#: BookmarkImportClient.Web.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/BookmarkImportClient.Web.Tests/BookmarkImportClient.Web.Tests.csproj",
+            "launchProfileName": "BookmarkImportClient.Web.Tests",
+            "launchConfigurationId": "BookmarkImportClient.Web.Tests"
+        },
+        {
+            "name": "C#: DataPersistence.Tests",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/Bookmarks.DataPersistence.Tests/DataPersistence.Tests.csproj",
+            "launchProfileName": "DataPersistence.Tests",
+            "launchConfigurationId": "DataPersistence.Tests"
+        },
+        {
+            "name": "C#: Debug Active File",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${file}"
+        }
+    ]
+}
