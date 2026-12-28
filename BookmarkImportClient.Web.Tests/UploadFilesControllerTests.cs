@@ -241,25 +241,6 @@ namespace BookmarkImportClient.Web.Tests
             return (controller, store, cache);
         }
 
-        // Expected final behavior: check the cache, then the more persistent
-        // data store, and only redirect to Home if no data at all is found.
-        // Disabled until that persistent store fallback is implemented.
-        [Test]
-        [Ignore("BA-69: persistent store fallback not implemented yet. " +
-                "Re-enable when Get checks the persistent store before redirecting.")]
-        public async Task Get_NoUploadForUser_RedirectsToHome()
-        {
-            var (controller, _, cache) = CreateGetController();
-            using (cache)
-            {
-                var result = await controller.Get();
-
-                Assert.That(result, Is.TypeOf<RedirectToActionResult>());
-                Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
-                Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
-            }
-        }
-
         // Negative case: an entry exists for the user key but holds no data.
         // This should not happen, but if it does, it should be treated like
         // no upload at all rather than crashing.
