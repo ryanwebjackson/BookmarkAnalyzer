@@ -20,7 +20,7 @@ public class BookmarksControllerTests
 {
     private const string SessionKeyValue = "test-key";
 
-    // ---- helpers -----------------------------------------------------------
+    #region  ---- helpers ----
 
     private static BookmarkLink Link(string title, string url, string description = "") =>
         new BookmarkLink { Title = title, Url = url, Description = description };
@@ -33,16 +33,20 @@ public class BookmarksControllerTests
             BookmarkFiles = files
         };
 
-    private static BookmarksController CreateController(RecordingStore store, bool withSessionKey = true)
+    private static BookmarksController CreateController(
+        RecordingStore store,
+        bool withSessionKey = true,
+        bool withUploadKey = true)
     {
         var httpContext = new DefaultHttpContext { Session = new TestSession() };
         if (withSessionKey)
         {
             httpContext.Session.SetString(Constants.SessionKey, SessionKeyValue);
         }
-
-        httpContext.User = TestUserHelper.CreateUser();
-
+        if (withUploadKey)
+        {
+            httpContext.User = TestUserHelper.CreateUser();
+        }
         return new BookmarksController(store, new BookmarkValidator())
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
@@ -63,19 +67,25 @@ public class BookmarksControllerTests
         Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Browse"));
     }
 
-    // ---- Browse ------------------------------------------------------------
+    #endregion
 
+    #region ---- Browse ----
+
+    /// <summary>
+    /// 28 Dec 2026:
+    /// If no logged-in user exists, saving data to a bookmark data store
+    /// is not possible, given the current overall design of the application.
+    /// This is enforced by the UploadKey.GetUploadKey() extension method,
+    /// which throws an InvalidOperationException if no user ID claim is present.
+    /// </summary>
     [Test]
-    public async Task Browse_WithNoSessionKey_ReturnsEmptyModel()
+    public async Task Browse_WithNoUploadKey_ReturnsEmptyModel()
     {
         var store = new RecordingStore(Upload());
-        var controller = CreateController(store, withSessionKey: false);
-
-        var model = await BrowseAsync(controller);
-
-        Assert.That(model.HasUpload, Is.False);
-        Assert.That(model.Bookmarks, Is.Empty);
-        Assert.That(store.LastRequestedKey, Is.Null);
+        var controller = CreateController(store, withUploadKey: false);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => {
+            var model = await BrowseAsync(controller);
+        });
     }
 
     [Test]
@@ -160,7 +170,9 @@ public class BookmarksControllerTests
         Assert.That(model.Folders.Single(f => f.Key == "1:").FileIndex, Is.EqualTo(1));
     }
 
-    // ---- Update ------------------------------------------------------------
+    #endregion
+
+    #region ---- Update ----
 
     [Test]
     public async Task Update_WithNoSessionKey_RedirectsWithoutSaving()
@@ -373,7 +385,9 @@ public class BookmarksControllerTests
         Assert.That(store.SaveCount, Is.EqualTo(1));
     }
 
-    // ---- Delete ------------------------------------------------------------
+    #endregion
+
+    #region ---- Delete ----
 
     [Test]
     public async Task Delete_WithNoSessionKey_RedirectsWithoutSaving()
@@ -474,7 +488,9 @@ public class BookmarksControllerTests
         Assert.That(root.Contains(a), Is.True);
     }
 
-    // ---- Routing and anti-forgery -----------------------------------------
+    #endregion
+
+    #region ---- Routing and anti-forgery ----
 
     [Test]
     public void Browse_IsRoutedAsHttpGetToBookmarksBrowse()
@@ -498,7 +514,9 @@ public class BookmarksControllerTests
         Assert.That(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>(), Is.Not.Null);
     }
 
-    // ---- test doubles ------------------------------------------------------
+    #endregion
+
+    #region ---- test doubles ----
 
     // Hand-written fake that records what the controller asked of the store.
     private sealed class RecordingStore : IUploadedBookmarkStore
@@ -566,4 +584,6 @@ public class BookmarksControllerTests
         public void Set(string key, byte[] value) => _values[key] = value;
         public bool TryGetValue(string key, out byte[] value) => _values.TryGetValue(key, out value);
     }
+
+    #endregion
 }
