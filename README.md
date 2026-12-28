@@ -33,22 +33,21 @@ The OAuth client ID and client secret are issued by Google for your app; they ar
 
 Identity accounts and external login links are stored in SQLite at `BookmarkImportClient.Web/App_Data/bookmark-auth.db` by default. The Identity schema is created automatically at startup. Set `Authentication:DatabasePath` to a persistent, writable path outside the deployed application directory when needed, for example `Authentication__DatabasePath=/var/lib/bookmark-analyzer/bookmark-auth.db`. Data-protection keys used to validate sign-in cookies are stored beside the database under `DataProtection-Keys`; set `Authentication:DataProtectionKeysPath` to another persistent path if needed. Restrict write access to both locations and protect their contents at rest. Back up the database and keys independently of bookmark upload data.
 
-All application pages and operations require a signed-in account except the sign-in, registration, privacy, and error pages. The authentication cookie is essential, `HttpOnly`, `SameSite=Lax`, secure-only, and has a 12-hour sliding expiration. Upload data remains associated with the browser session and expires after 30 minutes; it is not retained as a per-account bookmark library.
+All application pages and operations require a signed-in account except the sign-in, registration, privacy, and error pages. The authentication cookie is essential, `HttpOnly`, `SameSite=Lax`, secure-only, and has a 12-hour sliding expiration. Upload data is associated with the signed-in account (one upload per account; a new upload replaces it after the user confirms) and expires 30 minutes after it is last saved. The in-memory store also loses it when the app pool recycles.
 
 ## Cookies and consent
 
-The web app uses cookies for authentication, consent, session state, and the upload form's antiforgery token. It does not configure analytics, advertising, or tracking cookies.
+The web app uses cookies for authentication, consent, and the upload form's antiforgery token. It does not configure analytics, advertising, or tracking cookies.
 
 | Cookie | When it is used | Purpose and lifetime |
 | --- | --- | --- |
 | `.AspNet.Consent` | Set when a visitor selects **Accept** in the cookie notice. | Records consent so the app can allow non-essential cookies. The consent cookie lasts about one year. It is written by browser JavaScript, so it is not `HttpOnly`. |
 | `.BookmarkAnalyzer.Auth` | Set when a visitor registers or signs in. | Carries the signed-in account ticket. It is essential, `HttpOnly`, secure-only, and `SameSite=Lax`. The browser cookie is a session cookie; the server-side ticket expires after 12 hours of inactivity, with sliding expiration. |
-| `.AspNetCore.Session` | Set when a visitor who has consented uploads a bookmark file. | Associates the browser with its latest analysis. It is non-essential and is not set before consent. It is `HttpOnly`, has `SameSite=Lax`, and is a session cookie (no persistent browser expiry). The server-side session expires after 20 minutes of inactivity by default; upload data expires after 30 minutes in the configured store. |
 | `.AspNetCore.Antiforgery.*` | Set when a form requiring validation is rendered. | ASP.NET Core's antiforgery cookie, paired with a hidden token in the form. It is `HttpOnly` and `SameSite=Strict`. State-changing account and upload actions validate the cookie and form token; missing or invalid tokens are rejected before processing. |
 
 ### SameSite policy
 
-The app applies `SameSite=Lax` as its minimum cookie policy. This replaced `SameSite=None` because the consent banner is also tested over plain HTTP: browsers reject `SameSite=None` cookies unless they also have the `Secure` attribute, and the consent cookie is created in JavaScript. `Lax` allows the consent and session cookies to work for this app's first-party page requests without requiring a cross-site cookie.
+The app applies `SameSite=Lax` as its minimum cookie policy. This replaced `SameSite=None` because the consent banner is also tested over plain HTTP: browsers reject `SameSite=None` cookies unless they also have the `Secure` attribute, and the consent cookie is created in JavaScript. `Lax` allows the consent cookie to work for this app's first-party page requests without requiring a cross-site cookie.
 
 `Lax` is a tradeoff, not a complete CSRF defense. Browsers generally withhold these cookies on cross-site subresource requests and cross-site POSTs, but may send them on top-level cross-site safe navigations. `SameSite=Strict` would restrict cross-site sending further but can disrupt legitimate navigation from external sites; `SameSite=None` permits cross-site use and requires `Secure` over HTTPS. SameSite settings do not replace explicit antiforgery validation on state-changing endpoints.
 
