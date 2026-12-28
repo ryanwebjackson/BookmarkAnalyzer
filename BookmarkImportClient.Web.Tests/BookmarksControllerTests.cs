@@ -41,6 +41,8 @@ public class BookmarksControllerTests
             httpContext.Session.SetString(Constants.SessionKey, SessionKeyValue);
         }
 
+        httpContext.User = TestUserHelper.CreateUser();
+
         return new BookmarksController(store, new BookmarkValidator())
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
@@ -88,13 +90,14 @@ public class BookmarksControllerTests
     }
 
     [Test]
-    public async Task Browse_LoadsTheUploadUsingTheSessionKey()
+    public async Task Browse_LoadsTheUploadUsingTheKey()
     {
         var store = new RecordingStore(Upload(new BookmarkFolder { Title = "Root" }));
+        var controller = CreateController(store);
 
-        await BrowseAsync(CreateController(store));
+        await BrowseAsync(controller);
 
-        Assert.That(store.LastRequestedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
     }
 
     [Test]
