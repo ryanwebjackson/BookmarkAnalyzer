@@ -84,7 +84,7 @@ public class BookmarksControllerTests
         var store = new RecordingStore(Upload());
         var controller = CreateController(store, withUploadKey: false);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => {
-            await BrowseAsync(controller);
+            var model = await BrowseAsync(controller);
         });
     }
 

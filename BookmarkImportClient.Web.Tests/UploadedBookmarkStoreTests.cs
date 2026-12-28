@@ -12,8 +12,8 @@ namespace BookmarkImportClient.Web.Tests
     [TestFixture]
     public class UploadedBookmarkStoreTests
     {
-        private IMemoryCache _cache = null;
-        private CacheUploadedBookmarkStore _store = null;
+        private IMemoryCache _cache = null!;
+        private CacheUploadedBookmarkStore _store = null!;
 
         [SetUp]
         public void SetUp()

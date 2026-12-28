@@ -34,12 +34,12 @@ else if (!Path.IsPathRooted(identityDatabasePath))
     identityDatabasePath = Path.Combine(builder.Environment.ContentRootPath, identityDatabasePath);
 }
 
-Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(identityDatabasePath)));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(identityDatabasePath))!);
 var dataProtectionKeysPath = builder.Configuration["Authentication:DataProtectionKeysPath"];
 if (string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 {
     dataProtectionKeysPath = Path.Combine(
-        Path.GetDirectoryName(Path.GetFullPath(identityDatabasePath)),
+        Path.GetDirectoryName(Path.GetFullPath(identityDatabasePath))!,
         "DataProtection-Keys");
 }
 else if (!Path.IsPathRooted(dataProtectionKeysPath))

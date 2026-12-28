@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookmarkImportClient.Web.Controllers
 {
-    [Route("Analyze")]
     public class AnalyzeController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
@@ -25,7 +24,7 @@ namespace BookmarkImportClient.Web.Controllers
             _validator = validator;
         }
 
-        [HttpGet]
+        [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {          
             var key = User.GetUploadKey();
