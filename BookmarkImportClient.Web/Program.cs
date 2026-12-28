@@ -121,7 +121,7 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = false;
 });
 builder.Services.AddScoped<NetscapeBookmarkFileLoader>();
-builder.Services.AddScoped<IUploadedBookmarkStore, UploadedBookmarkStore>();
+builder.Services.AddScoped<IUploadedBookmarkStore, CacheUploadedBookmarkStore>();
 builder.Services.AddScoped<BookmarkAnalysisService>();
 builder.Services.AddScoped<BookmarkValidator>();
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
@@ -130,9 +130,9 @@ var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "
 switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
 {
     case "inmemory":
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.UploadedBookmarkStore>();
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>();
         builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
-            services => services.GetRequiredService<BookmarkImportClient.Web.Services.UploadedBookmarkStore>());
+            services => services.GetRequiredService<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>());
         break;
     case "sqlserver":
         var connectionString = builder.Configuration["ConnectionStrings:BookmarkStore"];

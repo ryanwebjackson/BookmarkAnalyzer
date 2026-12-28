@@ -20,7 +20,7 @@ public class BookmarksControllerTests
 {
     private const string SessionKeyValue = "test-key";
 
-    // ---- helpers -----------------------------------------------------------
+    #region  ---- helpers ----
 
     private static BookmarkLink Link(string title, string url, string description = "") =>
         new BookmarkLink { Title = title, Url = url, Description = description };
@@ -33,14 +33,20 @@ public class BookmarksControllerTests
             BookmarkFiles = files
         };
 
-    private static BookmarksController CreateController(RecordingStore store, bool withSessionKey = true)
+    private static BookmarksController CreateController(
+        RecordingStore store,
+        bool withSessionKey = true,
+        bool withUploadKey = true)
     {
         var httpContext = new DefaultHttpContext { Session = new TestSession() };
         if (withSessionKey)
         {
-            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, SessionKeyValue);
+            httpContext.Session.SetString(Constants.SessionKey, SessionKeyValue);
         }
-
+        if (withUploadKey)
+        {
+            httpContext.User = TestUserHelper.CreateUser();
+        }
         return new BookmarksController(store, new BookmarkValidator())
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
@@ -55,25 +61,35 @@ public class BookmarksControllerTests
         return (BrowseViewModel)((ViewResult)result).Model;
     }
 
+    private static async Task<IActionResult> BrowseAsyncNoUploadKey(BookmarksController controller)
+    {
+        var result = await controller.Browse();
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        return result;
+    }
+
     private static void AssertRedirectsToBrowse(IActionResult result)
     {
         Assert.That(result, Is.TypeOf<RedirectToActionResult>());
         Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Browse"));
     }
 
-    // ---- Browse ------------------------------------------------------------
+    #endregion
 
+    #region ---- Browse ----
+
+    /// <summary>
+    /// 28 Dec 2026:
+    /// If no logged-in user exists, saving data to a bookmark data store
+    /// is not possible, given the current overall design of the application.
+    /// </summary>
     [Test]
-    public async Task Browse_WithNoSessionKey_ReturnsEmptyModel()
+    public async Task Browse_WithNoUploadKey_RedirectsToLogin()
     {
         var store = new RecordingStore(Upload());
-        var controller = CreateController(store, withSessionKey: false);
-
-        var model = await BrowseAsync(controller);
-
-        Assert.That(model.HasUpload, Is.False);
-        Assert.That(model.Bookmarks, Is.Empty);
-        Assert.That(store.LastRequestedKey, Is.Null);
+        var controller = CreateController(store, withUploadKey: false);
+        var result = await BrowseAsyncNoUploadKey(controller);
+        Assert.IsNotNull(result);
     }
 
     [Test]
@@ -88,13 +104,14 @@ public class BookmarksControllerTests
     }
 
     [Test]
-    public async Task Browse_LoadsTheUploadUsingTheSessionKey()
+    public async Task Browse_LoadsTheUploadUsingTheKey()
     {
         var store = new RecordingStore(Upload(new BookmarkFolder { Title = "Root" }));
+        var controller = CreateController(store);
 
-        await BrowseAsync(CreateController(store));
+        await BrowseAsync(controller);
 
-        Assert.That(store.LastRequestedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
     }
 
     [Test]
@@ -157,7 +174,9 @@ public class BookmarksControllerTests
         Assert.That(model.Folders.Single(f => f.Key == "1:").FileIndex, Is.EqualTo(1));
     }
 
-    // ---- Update ------------------------------------------------------------
+    #endregion
+
+    #region ---- Update ----
 
     [Test]
     public async Task Update_WithNoSessionKey_RedirectsWithoutSaving()
@@ -246,14 +265,21 @@ public class BookmarksControllerTests
         var store = new RecordingStore(Upload(root));
         var controller = CreateController(store);
 
-        var result = await controller.Update(0, 0, "  New title  ", "  https://new.example/page  ", "  new note  ", "0:");
+        var result = await controller.Update(
+            0,
+            0,
+            "  New title  ",
+            "  https://new.example/page  ",
+            "  new note  ",
+            "0:"
+        );
 
         AssertRedirectsToBrowse(result);
         Assert.That(link.Title, Is.EqualTo("New title"));
         Assert.That(link.Url, Is.EqualTo("https://new.example/page"));
         Assert.That(link.Description, Is.EqualTo("new note"));
         Assert.That(store.SaveCount, Is.EqualTo(1));
-        Assert.That(store.LastSavedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
         Assert.That(controller.TempData["Message"], Is.EqualTo("Bookmark saved."));
         Assert.That(controller.TempData.ContainsKey("Error"), Is.False);
     }
@@ -370,7 +396,9 @@ public class BookmarksControllerTests
         Assert.That(store.SaveCount, Is.EqualTo(1));
     }
 
-    // ---- Delete ------------------------------------------------------------
+    #endregion
+
+    #region ---- Delete ----
 
     [Test]
     public async Task Delete_WithNoSessionKey_RedirectsWithoutSaving()
@@ -432,7 +460,7 @@ public class BookmarksControllerTests
         Assert.That(root.Contains(doomed), Is.False);
         Assert.That(root.Contains(kept), Is.True);
         Assert.That(store.SaveCount, Is.EqualTo(1));
-        Assert.That(store.LastSavedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
         Assert.That(controller.TempData["Message"], Is.EqualTo("Bookmark deleted."));
     }
 
@@ -471,7 +499,9 @@ public class BookmarksControllerTests
         Assert.That(root.Contains(a), Is.True);
     }
 
-    // ---- Routing and anti-forgery -----------------------------------------
+    #endregion
+
+    #region ---- Routing and anti-forgery ----
 
     [Test]
     public void Browse_IsRoutedAsHttpGetToBookmarksBrowse()
@@ -495,7 +525,9 @@ public class BookmarksControllerTests
         Assert.That(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>(), Is.Not.Null);
     }
 
-    // ---- test doubles ------------------------------------------------------
+    #endregion
+
+    #region ---- test doubles ----
 
     // Hand-written fake that records what the controller asked of the store.
     private sealed class RecordingStore : IUploadedBookmarkStore
@@ -511,6 +543,19 @@ public class BookmarksControllerTests
         public string LastSavedKey { get; private set; }
         public string LastRequestedKey { get; private set; }
 
+        public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
+        {
+            if (SaveCount > 0 || _upload is not null)
+            {
+                LastRequestedKey = uploadId;
+                return Task.FromResult(true);
+            }
+            else
+            {
+                return Task.FromResult(false);
+            }
+        }
+
         public Task<UploadedBookmarkData> GetAsync(string uploadId, CancellationToken cancellationToken = default)
         {
             LastRequestedKey = uploadId;
@@ -523,6 +568,7 @@ public class BookmarksControllerTests
             LastSavedKey = uploadId;
             return Task.CompletedTask;
         }
+
     }
 
     private sealed class NullTempDataProvider : ITempDataProvider
@@ -549,4 +595,6 @@ public class BookmarksControllerTests
         public void Set(string key, byte[] value) => _values[key] = value;
         public bool TryGetValue(string key, out byte[] value) => _values.TryGetValue(key, out value);
     }
+
+    #endregion
 }

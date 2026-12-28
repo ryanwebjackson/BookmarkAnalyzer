@@ -10,12 +10,15 @@ using BookmarksManager;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
+using Moq;
 
 namespace BookmarkImportClient.Web.Tests
 {
     [TestFixture]
     public class AnalyzeControllerTests
     {
+        private IUploadedBookmarkStore uploadedBookmarkStore;
+
         private static BookmarkFolder BuildFolderWithLinks(params BookmarkLink[] links)
         {
             var root = new BookmarkFolder
@@ -45,18 +48,23 @@ namespace BookmarkImportClient.Web.Tests
             };
         }
 
-        private static AnalyzeController BuildController(UploadedBookmarkData upload)
+        private AnalyzeController BuildController(UploadedBookmarkData upload)
         {
-            var store = new FakeUploadedBookmarkStore(upload);
+            var mockStore = new Mock<IUploadedBookmarkStore>();
+            mockStore.Setup(s => s.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(upload);
+            this.uploadedBookmarkStore = mockStore.Object;
             var controller = new AnalyzeController(
-                store,
+                this.uploadedBookmarkStore,
                 new BookmarkAnalysisService(),
                 new BookmarkValidator());
 
             var httpContext = new DefaultHttpContext();
             httpContext.Session = new TestSession();
-            httpContext.Session.SetString(UploadedBookmarkStore.SessionKey, "test-key");
-            controller.ControllerContext = new ControllerContext
+            var newGuid = Guid.NewGuid().ToString();
+            httpContext.Session.SetString("SessionKey", newGuid);
+	    httpContext.User = TestUser.WithId("user-1");            
+	    controller.ControllerContext = new ControllerContext
             {
                 HttpContext = httpContext
             };
@@ -64,12 +72,35 @@ namespace BookmarkImportClient.Web.Tests
             return controller;
         }
 
+        [SetUp]
+        public void Setup()
+        {
+            var upload = BuildUpload(
+                new BookmarkLink
+                {
+                    Title = "Old",
+                    Url = "https://example.com/old",
+                    Added = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                },
+                new BookmarkLink
+                {
+                    Title = "New",
+                    Url = "https://example.com/new",
+                    Added = new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)
+                }
+            );
+            var uploadedBookmarkStoreMock = new Mock<IUploadedBookmarkStore>();
+            uploadedBookmarkStoreMock.Setup(s => s.GetAsync("test-key", It.IsAny<CancellationToken>()))
+                .Returns(Task.FromResult(upload));
+            this.uploadedBookmarkStore = uploadedBookmarkStoreMock.Object;
+        }
+
         [Test]
         public async Task Index_WithNoSessionKey_ReturnsEmptyViewModel()
         {
             // Arrange: no session key at all
             var controller = new AnalyzeController(
-                new FakeUploadedBookmarkStore(null),
+                this.uploadedBookmarkStore,
                 new BookmarkAnalysisService(),
                 new BookmarkValidator());
 
@@ -77,7 +108,8 @@ namespace BookmarkImportClient.Web.Tests
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    Session = new TestSession()
+                    Session = new TestSession(),
+                    User = TestUser.WithId("user-2")
                 }
             };
 
@@ -87,9 +119,9 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.HasUpload, Is.False);
+            Assert.That(model.HasUpload, Is.False);
             Assert.That(model.LinkCount, Is.EqualTo(0));
             Assert.That(model.DuplicateGroups, Is.Empty);
             Assert.That(model.InvalidBookmarks, Is.Empty);
@@ -107,15 +139,17 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.HasUpload, Is.False);
+            Assert.That(model.HasUpload, Is.False);
         }
 
         [Test]
         public async Task Index_WithUpload_ReturnsCountsAndMetadata()
         {
             // Arrange
+            // Note: following method is now mocked-out in the BuildController method:
+            // var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
             var upload = BuildUpload(
                 new BookmarkLink { Title = "Example", Url = "https://example.com" },
                 new BookmarkLink { Title = "Example 2", Url = "https://example.org" }
@@ -128,9 +162,9 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.HasUpload, Is.True);
+            Assert.That(model.HasUpload, Is.True);
             Assert.That(model.FileNames, Is.EqualTo("bookmarks.html"));
             Assert.That(model.FileSize, Is.EqualTo(1234));
             Assert.That(model.UploadedAtUtc, Is.EqualTo(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
@@ -155,9 +189,9 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.LinkCount, Is.EqualTo(2));
+            Assert.That(model.LinkCount, Is.EqualTo(2));
             Assert.That(model.DuplicateGroups, Has.Count.EqualTo(1));
             Assert.That(model.DuplicateCount, Is.EqualTo(1));
             Assert.That(model.DuplicateGroups[0].Items, Has.Count.EqualTo(2));
@@ -180,9 +214,9 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.LinkCount, Is.EqualTo(3));
+            Assert.That(model.LinkCount, Is.EqualTo(3));
             Assert.That(model.InvalidCount, Is.EqualTo(2));
             Assert.That(model.InvalidBookmarks, Has.Count.EqualTo(2));
             Assert.That(model.InvalidBookmarks, Has.All.Matches<InvalidBookmarkItem>(i => i.Errors.Count > 0));
@@ -214,34 +248,13 @@ namespace BookmarkImportClient.Web.Tests
             // Assert
             var viewResult = result as ViewResult;
             Assert.That(viewResult, Is.Not.Null);
-            var model = viewResult!.Model as AnalyzeViewModel;
+            var model = viewResult.Model as AnalyzeViewModel;
             Assert.That(model, Is.Not.Null);
-            Assert.That(model!.EarliestBookmarkDate, Is.EqualTo(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(model.EarliestBookmarkDate, Is.EqualTo(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
             Assert.That(model.LatestBookmarkDate, Is.EqualTo(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)));
         }
 
-        // Hand-written fake — no Moq needed
-        private sealed class FakeUploadedBookmarkStore : IUploadedBookmarkStore
-{
-    private readonly UploadedBookmarkData _upload;
-
-    public FakeUploadedBookmarkStore(UploadedBookmarkData upload)
-    {
-        _upload = upload;
-    }
-
-    public Task<UploadedBookmarkData> GetAsync(string key, CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(_upload);
-    }
-
-    public Task SaveAsync(string key, UploadedBookmarkData data, CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
-        }
-
-        
+	// [Refactoring note] Can remove if using Moq to mock dependencies.
         // Minimal ISession for tests — avoids needing a real session store
         private sealed class TestSession : ISession
         {
@@ -256,7 +269,7 @@ namespace BookmarkImportClient.Web.Tests
             public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
             public void Remove(string key) => _store.Remove(key);
             public void Set(string key, byte[] value) => _store[key] = value;
-            public bool TryGetValue(string key, out byte[] value) => _store.TryGetValue(key, out value!);
+            public bool TryGetValue(string key, out byte[] value) => _store.TryGetValue(key, out value);
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BookmarkImportClient.Web.Controllers
 {
+    [Authorize]
     public class DiagnosticsController : Controller
     {
         private readonly IConfiguration _configuration;

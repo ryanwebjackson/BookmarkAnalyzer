@@ -1,13 +1,16 @@
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookmarkImportClient.Web.Controllers
 {
+    [Authorize]
     public class AnalyzeController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
@@ -27,7 +30,11 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
         {
-            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
+            var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key))
             {
                 return View(new AnalyzeViewModel { HasUpload = false });

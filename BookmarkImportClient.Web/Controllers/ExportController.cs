@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Services;
 using BookmarksManager;
@@ -22,16 +23,18 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Export")]
         public async Task<IActionResult> Get()
         {
-            // Same session key UploadFiles.Post saved under
-            var sessionUploadKey = HttpContext.Session.GetString(
-                UploadedBookmarkStore.SessionKey);
-            if (string.IsNullOrEmpty(sessionUploadKey))
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
+            var uploadKey = User.GetUploadKey();
+            if (string.IsNullOrEmpty(uploadKey))
             {
                 return RedirectToAction("Index", "Home");
             }
 
             var data = await _bookmarkStore.GetAsync(
-                sessionUploadKey, HttpContext.RequestAborted);
+                uploadKey, HttpContext.RequestAborted);
             if (data?.BookmarkFiles is null || data.BookmarkFiles.Count == 0)
             {
                 return RedirectToAction("Index", "Home");

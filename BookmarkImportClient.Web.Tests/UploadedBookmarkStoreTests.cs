@@ -13,14 +13,14 @@ namespace BookmarkImportClient.Web.Tests
     public class UploadedBookmarkStoreTests
     {
         private IMemoryCache _cache = null!;
-        private UploadedBookmarkStore _store = null!;
+        private CacheUploadedBookmarkStore _store = null!;
 
         [SetUp]
         public void SetUp()
         {
             // Use a real MemoryCache — no mocking needed, it's fast and in-memory.
             _cache = new MemoryCache(new MemoryCacheOptions());
-            _store = new UploadedBookmarkStore(_cache);
+            _store = new CacheUploadedBookmarkStore(_cache);
         }
 
         [TearDown]
@@ -30,7 +30,7 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         /// <summary>
-        /// Behavior: <see cref="UploadedBookmarkStore.SaveAsync"/> stores data under
+        /// Behavior: <see cref="CacheUploadedBookmarkStore.SaveAsync"/> stores data under
         /// <c>uploaded-bookmarks:{uploadId}</c> for 30 minutes.
         /// Assumption: Save + Get with the same uploadId round-trips the same instance.
         /// </summary>

@@ -3,6 +3,8 @@ using BookmarkImportClient.Web.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
+using Moq;
+using BookmarkImportClient.Web.Services;
 
 namespace BookmarkImportClient.Web.Tests
 {
@@ -14,14 +16,13 @@ namespace BookmarkImportClient.Web.Tests
         [SetUp]
         public void SetUp()
         {
-            _controller = new HomeController
+            var bookmarkStore = new Mock<IUploadedBookmarkStore>().Object;
+            _controller = new HomeController(bookmarkStore);
+            _controller.ControllerContext = new ControllerContext
             {
-                ControllerContext = new ControllerContext
+                HttpContext = new DefaultHttpContext
                 {
-                    HttpContext = new DefaultHttpContext
-                    {
-                        TraceIdentifier = "test-trace-id-123"
-                    }
+                    TraceIdentifier = "test-trace-id-123"
                 }
             };
         }

@@ -360,10 +360,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
 
-            var sessionCookie = response.Headers.GetValues("Set-Cookie")
-                .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
-                .Split(';')[0];
-            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie, sessionCookie);
+            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie);
             var analysisPage = await client.GetAsync(response.Headers.Location);
             Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
@@ -374,6 +371,16 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(analysisHtml, Does.Contain("id=\"link-count\">3"));
             Assert.That(analysisHtml, Does.Contain("id=\"earliest-bookmark-date\">2020-09-13 12:26:40Z"));
             Assert.That(analysisHtml, Does.Contain("id=\"latest-bookmark-date\">2020-09-13 12:26:42Z"));
+
+            // With an upload saved, the home page warns and an unconfirmed upload is turned back
+            var homeAfterUpload = await client.GetStringAsync("/");
+            Assert.That(homeAfterUpload, Does.Contain("id=\"replace-warning\""));
+
+            using var secondContent = CreateBookmarkUpload();
+            secondContent.Add(new StringContent(antiforgeryToken), "__RequestVerificationToken");
+            var secondResponse = await client.PostAsync("/UploadFiles", secondContent);
+            Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(secondResponse.Headers.Location?.OriginalString, Does.Contain("confirmReplace=True"));
         }
 
         private static string GetCookieFromClient(HttpClient client, string namePrefix)

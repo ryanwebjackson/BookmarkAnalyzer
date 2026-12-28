@@ -114,6 +114,26 @@ namespace BookmarkImportClient.Web.Services
             };
         }
 
+        public async Task<bool> ExistsAsync(
+            string uploadId,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(uploadId);
+
+            using var connection = new SqlConnection(_connectionString);
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT COUNT(1)
+                FROM dbo.BookmarkUploadData
+                WHERE UploadId = @UploadId
+                  AND ExpiresAtUtc > TODATETIMEOFFSET(SYSUTCDATETIME(), '+00:00');
+                """;
+            AddStringParameter(command, "@UploadId", uploadId, 64);
+
+            await connection.OpenAsync(cancellationToken);
+            return (int)await command.ExecuteScalarAsync(cancellationToken) > 0;
+        }
+
         private static string SerializeBookmarkFile(BookmarkFolder folder)
         {
             using var stream = new MemoryStream();

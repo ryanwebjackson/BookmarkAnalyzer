@@ -1,14 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
 using BookmarksManager;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookmarkImportClient.Web.Controllers
 {
+    [Authorize]
     public class BookmarksController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
@@ -25,6 +28,10 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Bookmarks/Browse")]
         public async Task<IActionResult> Browse()
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (_, upload) = await LoadAsync();
             if (upload is null) return View(new BrowseViewModel());
             return View(BuildViewModel(upload));
@@ -37,6 +44,10 @@ namespace BookmarkImportClient.Web.Controllers
             string title, string url, string description,
             string targetFolderKey)
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (key, upload) = await LoadAsync();
             if (upload is null || key is null) return RedirectToAction(nameof(Browse));
 
@@ -74,6 +85,10 @@ namespace BookmarkImportClient.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int fileIndex, int linkIndex)
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (key, upload) = await LoadAsync();
             if (upload is null || key is null) return RedirectToAction(nameof(Browse));
 
@@ -90,7 +105,7 @@ namespace BookmarkImportClient.Web.Controllers
 
         private async Task<(string Key, UploadedBookmarkData Upload)> LoadAsync()
         {
-            var key = HttpContext.Session.GetString(UploadedBookmarkStore.SessionKey);
+            var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key)) return (null, null);
             var upload = await _bookmarkStore.GetAsync(key, HttpContext.RequestAborted);
             return (key, upload);
