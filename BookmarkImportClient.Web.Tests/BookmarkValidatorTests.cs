@@ -6,7 +6,7 @@ namespace BookmarkImportClient.Web.Tests
     [TestFixture]
     public class BookmarkValidatorTests
     {
-        private BookmarkValidator _validator = null!;
+        private BookmarkValidator _validator = null;
 
         [SetUp]
         public void SetUp()
@@ -37,7 +37,7 @@ namespace BookmarkImportClient.Web.Tests
         [TestCase("   ")]
         public void Validate_MissingTitle_ReturnsTitleError(string title)
         {
-            var result = _validator.Validate(title!, "https://example.com");
+            var result = _validator.Validate(title, "https://example.com");
 
             Assert.That(result.IsValid, Is.False);
             Assert.That(result.Errors, Does.Contain("Title is required."));
@@ -48,7 +48,7 @@ namespace BookmarkImportClient.Web.Tests
         [TestCase("   ")]
         public void Validate_MissingUrl_ReturnsUrlRequiredError(string url)
         {
-            var result = _validator.Validate("Example", url!);
+            var result = _validator.Validate("Example", url);
 
             Assert.That(result.IsValid, Is.False);
             Assert.That(result.Errors, Does.Contain("URL is required."));

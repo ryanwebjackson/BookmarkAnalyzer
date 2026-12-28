@@ -11,7 +11,7 @@ namespace BookmarkImportClient.Web.Tests
     [TestFixture]
     public class HomeControllerTests
     {
-        private HomeController _controller = null!;
+        private HomeController _controller = null;
 
         [SetUp]
         public void SetUp()
@@ -44,7 +44,7 @@ namespace BookmarkImportClient.Web.Tests
             var viewResult = (ViewResult)result;
 
             Assert.That(viewResult.Model, Is.InstanceOf<ErrorViewModel>());
-            var model = (ErrorViewModel)viewResult.Model!;
+            var model = (ErrorViewModel)viewResult.Model;
 
             Assert.That(model.RequestId, Is.EqualTo("test-trace-id-123"));
             Assert.That(model.ShowRequestId, Is.True);

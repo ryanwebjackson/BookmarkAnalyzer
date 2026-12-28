@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BookmarkImportClient.Web.Controllers
 {
     [Authorize]
+    [Route("Export")]
     public class ExportController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
@@ -19,7 +20,7 @@ namespace BookmarkImportClient.Web.Controllers
             _bookmarkStore = bookmarkStore;
         }
 
-        [HttpGet("Export")]
+        [HttpGet]
         public async Task<IActionResult> Get()
         {
             // Same session key UploadFiles.Post saved under
@@ -78,7 +79,7 @@ namespace BookmarkImportClient.Web.Controllers
             return File(stream.ToArray(), "text/html", "bookmarks.html");
         }
 
-        [HttpGet("Export/Index")]
+        [HttpGet("Index")]
         public IActionResult Index()
         {
             return View();

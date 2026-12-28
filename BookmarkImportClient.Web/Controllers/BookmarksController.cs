@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookmarkImportClient.Web.Controllers
 {
+    [Route("Bookmarks")]
     public class BookmarksController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
@@ -22,7 +23,7 @@ namespace BookmarkImportClient.Web.Controllers
             _validator = validator;
         }
 
-        [HttpGet("Bookmarks/Browse")]
+        [HttpGet("Browse")]
         public async Task<IActionResult> Browse()
         {
             var (_, upload) = await LoadAsync();
@@ -30,7 +31,7 @@ namespace BookmarkImportClient.Web.Controllers
             return View(BuildViewModel(upload));
         }
 
-        [HttpPost("Bookmarks/Update")]
+        [HttpPost("Update")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Update(
             int fileIndex, int linkIndex,
@@ -52,8 +53,8 @@ namespace BookmarkImportClient.Web.Controllers
                 return RedirectToAction(nameof(Browse));
             }
 
-            link.Title = title!.Trim();
-            link.Url = url!.Trim();
+            link.Title = title.Trim();
+            link.Url = url.Trim();
             link.Description = description?.Trim() ?? string.Empty;
 
             var currentFolder = FindParentFolder(file, link);
@@ -70,7 +71,7 @@ namespace BookmarkImportClient.Web.Controllers
             return RedirectToAction(nameof(Browse));
         }
 
-        [HttpPost("Bookmarks/Delete")]
+        [HttpPost("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int fileIndex, int linkIndex)
         {
@@ -161,13 +162,17 @@ namespace BookmarkImportClient.Web.Controllers
 
         private static BookmarkFolder FindParentFolder(BookmarkFolder root, BookmarkLink link)
         {
-            if (root.Contains(link)) return root;
-            foreach (var item in root)
+            if (root.Contains(link)) {
+                 return root;
+            }
+            foreach (var item in root) {
                 if (item is BookmarkFolder sub)
                 {
                     var found = FindParentFolder(sub, link);
                     if (found is not null) return found;
                 }
+            }
+            //TODO: Return an empty collection instead of null, and re-run tests.
             return null;
         }
 
