@@ -360,13 +360,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Analyze"));
 
-            // [Refactoring note] Possible dead code.
-	    // This line will have to be removed or changed,
-            // if an aspnet session cookie is not set the correlating implementation method. 
-            var sessionCookie = response.Headers.GetValues("Set-Cookie")
-                .First(value => value.StartsWith(".AspNetCore.Session=", StringComparison.Ordinal))
-                .Split(';')[0];
-            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie, sessionCookie);
+            SetCookies(client, antiforgeryCookie, cookieValue, authenticationCookie);
             var analysisPage = await client.GetAsync(response.Headers.Location);
             Assert.That(analysisPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(analysisPage.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
