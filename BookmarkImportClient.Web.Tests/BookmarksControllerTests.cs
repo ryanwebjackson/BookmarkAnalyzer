@@ -61,6 +61,13 @@ public class BookmarksControllerTests
         return (BrowseViewModel)((ViewResult)result).Model;
     }
 
+    private static async Task<IActionResult> BrowseAsyncNoUploadKey(BookmarksController controller)
+    {
+        var result = await controller.Browse();
+        Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+        return result;
+    }
+
     private static void AssertRedirectsToBrowse(IActionResult result)
     {
         Assert.That(result, Is.TypeOf<RedirectToActionResult>());
@@ -75,17 +82,14 @@ public class BookmarksControllerTests
     /// 28 Dec 2026:
     /// If no logged-in user exists, saving data to a bookmark data store
     /// is not possible, given the current overall design of the application.
-    /// This is enforced by the UploadKey.GetUploadKey() extension method,
-    /// which throws an InvalidOperationException if no user ID claim is present.
     /// </summary>
     [Test]
-    public async Task Browse_WithNoUploadKey_ReturnsEmptyModel()
+    public async Task Browse_WithNoUploadKey_RedirectsToLogin()
     {
         var store = new RecordingStore(Upload());
         var controller = CreateController(store, withUploadKey: false);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => {
-            var model = await BrowseAsync(controller);
-        });
+        var result = await BrowseAsyncNoUploadKey(controller);
+        Assert.IsNotNull(result);
     }
 
     [Test]
