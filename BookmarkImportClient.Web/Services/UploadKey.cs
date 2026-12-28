@@ -3,9 +3,15 @@ using System.Security.Claims;
 
 namespace BookmarkImportClient.Web.Services
 {
+    // TODO: Move this to an "Extensions" namespace and directory/folder. [Refactoring note]
     public static class UploadKey
     {
-        // Uploads belong to the signed-in account, so they can be found again after the session is lost.
+        /// <summary>
+        /// Uploads belong to the signed-in account, so they can be found again after the ASP.NET session is lost.
+        /// </summary>
+        /// <param name="user"></param>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public static string GetUploadKey(this ClaimsPrincipal user)
         {
             var userId = user?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
