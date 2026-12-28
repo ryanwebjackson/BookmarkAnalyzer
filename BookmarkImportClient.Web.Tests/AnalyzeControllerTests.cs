@@ -59,7 +59,8 @@ namespace BookmarkImportClient.Web.Tests
             httpContext.Session = new TestSession();
             var newGuid = Guid.NewGuid().ToString();
             httpContext.Session.SetString("SessionKey", newGuid);
-            controller.ControllerContext = new ControllerContext
+	    httpContext.User = TestUser.WithId("user-1");            
+	    controller.ControllerContext = new ControllerContext
             {
                 HttpContext = httpContext
             };
@@ -103,7 +104,8 @@ namespace BookmarkImportClient.Web.Tests
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    Session = new TestSession()
+                    Session = new TestSession(),
+                    User = TestUser.WithId("user-2")
                 }
             };
 
@@ -246,6 +248,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(model.LatestBookmarkDate, Is.EqualTo(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc)));
         }
 
+	// [Refactoring note] Can remove if using Moq to mock dependencies.
         // Minimal ISession for tests — avoids needing a real session store
         private sealed class TestSession : ISession
         {
