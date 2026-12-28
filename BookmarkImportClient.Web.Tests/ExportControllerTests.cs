@@ -53,7 +53,8 @@ namespace BookmarkImportClient.Web.Tests
                 new MemoryStream(Encoding.UTF8.GetBytes(html)));
 
         private static (ExportController Controller, TestSession Session,
-            CacheUploadedBookmarkStore Store, MemoryCache Cache) CreateController()
+            CacheUploadedBookmarkStore Store, MemoryCache Cache)
+            CreateController()
         {
             var cache = new MemoryCache(new MemoryCacheOptions());
             var store = new CacheUploadedBookmarkStore(cache);
@@ -62,17 +63,23 @@ namespace BookmarkImportClient.Web.Tests
             {
                 ControllerContext = new ControllerContext
                 {
-                    HttpContext = new DefaultHttpContext { Session = session }
+                    HttpContext = new DefaultHttpContext
+                    {
+                        Session = session,
+                        User = TestUserHelper.CreateUser()
+                    }
                 }
             };
             return (controller, session, store, cache);
         }
 
         private static async Task SeedAsync(
-            TestSession session, CacheUploadedBookmarkStore store,
+            TestSession session,
+            CacheUploadedBookmarkStore store,
+            string uploadKey = TestUserHelper.TestUserId,
             params BookmarkFolder[] bookmarkFiles)
         {
-            const string uploadId = "upload-123";
+            string uploadId = uploadKey;
             session.SetString(Constants.SessionKey, uploadId);
             await store.SaveAsync(uploadId, new UploadedBookmarkData
             {
@@ -131,7 +138,12 @@ namespace BookmarkImportClient.Web.Tests
             var (controller, session, store, cache) = CreateController();
             using (cache)
             {
-                await SeedAsync(session, store, Load(FlatBookmarksHtml));
+                await SeedAsync(
+                    session,
+                    store,
+                    controller.HttpContext.User.GetUploadKey(),
+                    Load(FlatBookmarksHtml)
+                );
 
                 var result = await controller.Get();
 
@@ -154,7 +166,8 @@ namespace BookmarkImportClient.Web.Tests
             var (controller, session, store, cache) = CreateController();
             using (cache)
             {
-                await SeedAsync(session, store, Load(NestedBookmarksHtml));
+                await SeedAsync(session, store, controller.HttpContext.User.GetUploadKey(),
+                    Load(NestedBookmarksHtml));
 
                 var result = await controller.Get();
 
@@ -176,8 +189,13 @@ namespace BookmarkImportClient.Web.Tests
             var (controller, session, store, cache) = CreateController();
             using (cache)
             {
-                await SeedAsync(session, store,
-                    Load(FlatBookmarksHtml), Load(NestedBookmarksHtml));
+                await SeedAsync(
+                    session,
+                    store,
+                    controller.HttpContext.User.GetUploadKey(),
+                    Load(FlatBookmarksHtml),
+                    Load(NestedBookmarksHtml)
+                );
 
                 var result = await controller.Get();
 
