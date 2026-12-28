@@ -4,11 +4,13 @@ using System.Threading.Tasks;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
 using BookmarksManager;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookmarkImportClient.Web.Controllers
 {
+    [Authorize]
     public class BookmarksController : Controller
     {
         private readonly IUploadedBookmarkStore _bookmarkStore;
