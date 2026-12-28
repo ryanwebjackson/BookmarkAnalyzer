@@ -254,7 +254,7 @@ namespace BookmarkImportClient.Web.Tests
         // test as impossible by construction.
         [Test]
         [Ignore("BA-69: persistent store fallback not implemented yet. " +
-                "Re-enable with Get_NoUploadForUser_RedirectsToHome.")]
+                "Re-enable once persistent store is implemented.")]
         public async Task Get_UploadEntryExistsButDataIsNull_RedirectsToHome()
         {
             var (controller, store, cache) = CreateGetController();
