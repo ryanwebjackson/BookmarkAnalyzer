@@ -100,7 +100,7 @@ namespace BookmarkImportClient.Web.Tests
         public async Task Get_ReturnsOnlyTheSignedInUsersUpload()
         {
             using var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
             UploadFilesController ControllerFor(string userId) =>
                 new(new NetscapeBookmarkFileLoader(), store)
                 {
@@ -125,7 +125,7 @@ namespace BookmarkImportClient.Web.Tests
         public async Task Post_WithExistingUpload_ReplacesItOnlyWhenConfirmed(bool replaceExisting, string expectedFile)
         {
             using var cache = new MemoryCache(new MemoryCacheOptions());
-            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var store = new BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore(cache);
             var controller = new UploadFilesController(new NetscapeBookmarkFileLoader(), store)
             {
                 ControllerContext = new ControllerContext
