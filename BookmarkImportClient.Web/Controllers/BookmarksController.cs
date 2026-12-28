@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
@@ -27,6 +28,10 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet("Bookmarks/Browse")]
         public async Task<IActionResult> Browse()
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (_, upload) = await LoadAsync();
             if (upload is null) return View(new BrowseViewModel());
             return View(BuildViewModel(upload));
@@ -39,6 +44,10 @@ namespace BookmarkImportClient.Web.Controllers
             string title, string url, string description,
             string targetFolderKey)
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (key, upload) = await LoadAsync();
             if (upload is null || key is null) return RedirectToAction(nameof(Browse));
 
@@ -76,6 +85,10 @@ namespace BookmarkImportClient.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int fileIndex, int linkIndex)
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var (key, upload) = await LoadAsync();
             if (upload is null || key is null) return RedirectToAction(nameof(Browse));
 

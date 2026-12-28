@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using BookmarksManager;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace BookmarkImportClient.Web.Controllers
 {
@@ -40,6 +41,11 @@ namespace BookmarkImportClient.Web.Controllers
             if (uploadedFiles.Count == 0)
             {
                 return BadRequest("Upload at least one non-empty bookmark file.");
+            }
+
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
             }
 
             // The home page asks for this, but it may have been loaded before the existing upload was saved.

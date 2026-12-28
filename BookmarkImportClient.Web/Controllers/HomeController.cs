@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services;
+using System.Security.Claims;
 
 namespace BookmarkImportClient.Web.Controllers
 {
@@ -22,29 +23,14 @@ namespace BookmarkImportClient.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(bool confirmReplace = false)
         {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             ViewData["HasUpload"] = await _bookmarkStore.ExistsAsync(User.GetUploadKey(), HttpContext.RequestAborted);
             ViewData["ConfirmReplace"] = confirmReplace;
             return View();
         }
-
-        /*
-        /// <remarks>Should likely delegate to other action method, and should call data API (BookmarkImportApi),  
-        /// once input has been validated/normalized.</remarks>
-        /// <returns>Home page for web UI as MVC View object.</returns>
-        /// <param name="formFiles">Bookmark import/export files as model objects - likely only one (1) incoming.</param>
-        [HttpPost]
-        public IActionResult Index(List<Microsoft.AspNetCore.Http.IFormFile> formFiles)
-        {
-            //TODO: Process Mozilla-style bookmark export/import files.
-
-            //For debugging:
-            if (formFiles.Any()) {
-                ViewData["Message"] = "First bookmark file name: " + formFiles.First().FileName;
-            }
-
-            return View();
-        }
-        */
 
         //TODO: Rename view and correlated action method to match display data.
         public IActionResult About()

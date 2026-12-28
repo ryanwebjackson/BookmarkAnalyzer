@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Models;
@@ -28,7 +29,11 @@ namespace BookmarkImportClient.Web.Controllers
 
         [HttpGet("Analyze")]
         public async Task<IActionResult> Index()
-        {          
+        {
+            if (User?.FindFirst(ClaimTypes.NameIdentifier) is null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
             var key = User.GetUploadKey();
             if (string.IsNullOrEmpty(key))
             {
