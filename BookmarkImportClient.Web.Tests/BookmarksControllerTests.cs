@@ -261,14 +261,21 @@ public class BookmarksControllerTests
         var store = new RecordingStore(Upload(root));
         var controller = CreateController(store);
 
-        var result = await controller.Update(0, 0, "  New title  ", "  https://new.example/page  ", "  new note  ", "0:");
+        var result = await controller.Update(
+            0,
+            0,
+            "  New title  ",
+            "  https://new.example/page  ",
+            "  new note  ",
+            "0:"
+        );
 
         AssertRedirectsToBrowse(result);
         Assert.That(link.Title, Is.EqualTo("New title"));
         Assert.That(link.Url, Is.EqualTo("https://new.example/page"));
         Assert.That(link.Description, Is.EqualTo("new note"));
         Assert.That(store.SaveCount, Is.EqualTo(1));
-        Assert.That(store.LastSavedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
         Assert.That(controller.TempData["Message"], Is.EqualTo("Bookmark saved."));
         Assert.That(controller.TempData.ContainsKey("Error"), Is.False);
     }
@@ -449,7 +456,7 @@ public class BookmarksControllerTests
         Assert.That(root.Contains(doomed), Is.False);
         Assert.That(root.Contains(kept), Is.True);
         Assert.That(store.SaveCount, Is.EqualTo(1));
-        Assert.That(store.LastSavedKey, Is.EqualTo(SessionKeyValue));
+        Assert.AreEqual(store.LastRequestedKey, controller.HttpContext.User.GetUploadKey());
         Assert.That(controller.TempData["Message"], Is.EqualTo("Bookmark deleted."));
     }
 
