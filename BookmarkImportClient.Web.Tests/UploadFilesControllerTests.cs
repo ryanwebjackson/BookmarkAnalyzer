@@ -97,6 +97,52 @@ namespace BookmarkImportClient.Web.Tests
         }
 
         [Test]
+        public async Task Get_ReturnsOnlyTheSignedInUsersUpload()
+        {
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            UploadFilesController ControllerFor(string userId) =>
+                new(new NetscapeBookmarkFileLoader(), store)
+                {
+                    ControllerContext = new ControllerContext
+                    {
+                        HttpContext = new DefaultHttpContext { User = TestUser.WithId(userId) }
+                    }
+                };
+
+            await ControllerFor("user-1").Post(new List<IFormFile> { CreateFormFile(FlatBookmarksHtml, "flat.html") });
+
+            // A new request with no session still finds the upload by user ID
+            var owner = (ViewResult)await ControllerFor("user-1").Get();
+            var other = await ControllerFor("user-2").Get();
+
+            Assert.That(owner.ViewName, Is.EqualTo("Read"));
+            Assert.That(other, Is.TypeOf<RedirectToActionResult>());
+        }
+
+        [TestCase(false, "first.html")]
+        [TestCase(true, "second.html")]
+        public async Task Post_WithExistingUpload_ReplacesItOnlyWhenConfirmed(bool replaceExisting, string expectedFile)
+        {
+            using var cache = new MemoryCache(new MemoryCacheOptions());
+            var store = new BookmarkImportClient.Web.Services.UploadedBookmarkStore(cache);
+            var controller = new UploadFilesController(new NetscapeBookmarkFileLoader(), store)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = TestUser.WithId("user-1") }
+                }
+            };
+
+            await controller.Post(new List<IFormFile> { CreateFormFile(FlatBookmarksHtml, "first.html") });
+            await controller.Post(
+                new List<IFormFile> { CreateFormFile(NestedBookmarksHtml, "second.html") },
+                replaceExisting);
+
+            Assert.That((await store.GetAsync("user-1")).FileNames, Is.EqualTo(expectedFile));
+        }
+
+        [Test]
         public void Post_IsRoutedAsHttpPostToUploadFiles()
         {
             var method = typeof(UploadFilesController).GetMethod("Post");
