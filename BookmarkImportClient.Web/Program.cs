@@ -92,7 +92,7 @@ if (!string.IsNullOrWhiteSpace(googleClientId))
             options.SignInScheme = IdentityConstants.ExternalScheme;
             options.Scope.Add("email");
             options.Scope.Add("profile");
-            options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+            options.ClaimActions.MapJsonKey("email_verified", "email_verified");
         });
 }
 
@@ -199,5 +199,5 @@ app.MapControllerRoute(
 
 app.Run();
 
-// Allow tests to access the Program class for this web service project:
+// Allow tests to access the Program class gor this web service project:
 public partial class Program { }
