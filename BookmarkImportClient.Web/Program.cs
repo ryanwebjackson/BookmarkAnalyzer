@@ -9,11 +9,13 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Services;
 using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
+using Sentry;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -149,6 +151,17 @@ switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
         throw new System.InvalidOperationException(
             $"Unsupported BookmarkStore:Provider '{bookmarkStoreProvider}'. Use InMemory or SqlServer.");
 }
+
+builder.UseSentry(o =>
+{
+    o.Dsn = builder.Configuration["Sentry:Dsn"];
+    // When configuring for the first time, to see what the SDK is doing:
+    o.Debug = builder.Environment.IsDevelopment();
+    // Set TracesSampleRate to 1.0 to capture 100%
+    // of transactions for tracing.
+    // We recommend adjusting this value in production
+    o.TracesSampleRate = builder.Environment.IsProduction() ? 0.1 : 1.0;
+});
 
 var app = builder.Build();
 
