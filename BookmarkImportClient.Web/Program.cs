@@ -144,8 +144,12 @@ switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
                 "BookmarkStore:Provider is SqlServer, but ConnectionStrings:BookmarkStore is not configured.");
         }
 
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>();
+        builder.Services.AddSingleton(
             new BookmarkImportClient.Web.Services.SqlServerUploadedBookmarkStore(connectionString));
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.TieredBookmarkStore>();
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+            services => services.GetRequiredService<BookmarkImportClient.Web.Services.TieredBookmarkStore>());
         break;
     default:
         throw new System.InvalidOperationException(
