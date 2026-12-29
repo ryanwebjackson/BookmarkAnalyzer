@@ -16,7 +16,7 @@ using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
 using Sentry;
-using Sentry.AspNet;
+//using Sentry.AspNet;
 
 var builder = WebApplication.CreateBuilder(args);
 
