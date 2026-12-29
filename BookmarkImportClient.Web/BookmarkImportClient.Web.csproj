@@ -11,5 +11,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <ProjectReference Include="..\BookmarkImport.DataProcessor\BookmarkDataProcessor.csproj" />
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.1" />
   </ItemGroup>
 </Project>
