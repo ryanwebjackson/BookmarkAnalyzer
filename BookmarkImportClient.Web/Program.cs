@@ -92,7 +92,7 @@ if (!string.IsNullOrWhiteSpace(googleClientId))
             options.SignInScheme = IdentityConstants.ExternalScheme;
             options.Scope.Add("email");
             options.Scope.Add("profile");
-            options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+            options.ClaimActions.MapJsonKey("email_verified", "email_verified");
         });
 }
 
