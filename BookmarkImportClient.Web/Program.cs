@@ -9,11 +9,14 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using BookmarkDataProcessor;
 using BookmarkImportClient.Web.Services;
 using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
+using Sentry;
+using Sentry.AspNet;
 
 var builder = WebApplication.CreateBuilder(args);
 
