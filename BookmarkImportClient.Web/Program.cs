@@ -161,7 +161,7 @@ builder.UseSentry(o =>
     // Set TracesSampleRate to 1.0 to capture 100%
     // of transactions for tracing.
     // We recommend adjusting this value in production
-    o.TracesSampleRate = 1.0;
+    o.TracesSampleRate = builder.Environment.IsProduction() ? 0.1 : 1.0;
 });
 
 var app = builder.Build();
