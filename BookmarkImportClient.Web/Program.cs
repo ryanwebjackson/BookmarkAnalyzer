@@ -163,6 +163,9 @@ builder.UseSentry(o =>
 
 var app = builder.Build();
 
+//TODO: Remove temporary code once it's verified. 
+SentrySdk.CaptureMessage("Hello Sentry");
+
 using (var scope = app.Services.CreateScope())
 {
     var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
