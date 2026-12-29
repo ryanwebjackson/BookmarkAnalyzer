@@ -16,7 +16,6 @@ using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
 using Sentry;
-//using Sentry.AspNet;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -165,9 +164,6 @@ builder.UseSentry(o =>
 });
 
 var app = builder.Build();
-
-//TODO: Remove temporary code once it's verified. 
-SentrySdk.CaptureMessage("Hello Sentry");
 
 using (var scope = app.Services.CreateScope())
 {
