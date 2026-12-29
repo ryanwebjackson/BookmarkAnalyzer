@@ -154,7 +154,7 @@ switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
 
 builder.UseSentry(o =>
 {
-    o.Dsn = "https://fd76e9c7e33e98a103f14143bbc731cc@o4512684268781568.ingest.us.sentry.io/4512684278808576";
+    o.Dsn = builder.Configuration["Sentry:Dsn"];
     // When configuring for the first time, to see what the SDK is doing:
     o.Debug = builder.Environment.IsDevelopment();
     // Set TracesSampleRate to 1.0 to capture 100%
