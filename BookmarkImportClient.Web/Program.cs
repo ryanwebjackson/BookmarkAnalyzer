@@ -92,7 +92,7 @@ if (!string.IsNullOrWhiteSpace(googleClientId))
             options.SignInScheme = IdentityConstants.ExternalScheme;
             options.Scope.Add("email");
             options.Scope.Add("profile");
-            options.ClaimActions.MapJsonKey("email_verified", "email_verified");
+            options.ClaimActions.MapJsonKey("email_verified", "verified_email");
         });
 }
 
@@ -144,8 +144,12 @@ switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
                 "BookmarkStore:Provider is SqlServer, but ConnectionStrings:BookmarkStore is not configured.");
         }
 
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>();
+        builder.Services.AddSingleton(
             new BookmarkImportClient.Web.Services.SqlServerUploadedBookmarkStore(connectionString));
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.TieredBookmarkStore>();
+        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
+            services => services.GetRequiredService<BookmarkImportClient.Web.Services.TieredBookmarkStore>());
         break;
     default:
         throw new System.InvalidOperationException(
@@ -195,5 +199,5 @@ app.MapControllerRoute(
 
 app.Run();
 
-// Allow tests to access the Program class gor this web service project:
+// Allow tests to access the Program class for this web service project:
 public partial class Program { }
