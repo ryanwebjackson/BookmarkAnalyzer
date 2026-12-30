@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Models;
 using BookmarksManager;
 
 namespace BookmarkImportClient.Web.Services.UploadedBookmarkStore;
@@ -19,7 +20,12 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         _filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
     }
 
-    public Task<BookmarkFolder> GetUploadedBookmarksAsync(CancellationToken cancellationToken)
+    public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<UploadedBookmarkData> GetAsync(string uploadId, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_filePath))
         {
@@ -33,12 +39,11 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         return Task.FromResult<BookmarkFolder>(bookmarks);
     }
 
-    public Task SaveUploadedBookmarksAsync(
-        BookmarkFolder bookmarks,
-        CancellationToken cancellationToken
-    ) {
+    public Task SaveAsync(string uploadId, UploadedBookmarkData data, CancellationToken cancellationToken = default)
+{
         //TODO: If filepath is managed by the Store, it needs to be passed in to the FileUnloader below:
         bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarks, uploadKey);
         return Task.FromResult(result);
     }
+
 }
