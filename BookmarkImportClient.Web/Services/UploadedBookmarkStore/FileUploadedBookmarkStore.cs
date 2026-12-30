@@ -11,6 +11,9 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
 {
     private readonly string _filePath;
 
+    //TODO: We can only take the filePath prefix here... it could be defaulted to, if allowing for an empty/default constructor.
+    // But it can't be the full path, because the uploadKey is needed to create the full path to the file. So we need to pass in the uploadKey to the Unload method below.
+    // and uploadKey needs to be passed to the Get and Save/Unload methods.
     public FileUploadedBookmarkStore(string filePath)
     {
         _filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
@@ -30,10 +33,12 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         return Task.FromResult<BookmarkFolder>(bookmarks);
     }
 
-    public Task SaveUploadedBookmarksAsync(BookmarkFolder bookmarks, CancellationToken cancellationToken)
-    {
-        var html = new NetscapeBookmarkFileUnloader().Unload(bookmarks, uploadKey);
-        File.WriteAllText(_filePath, html);
-        return Task.CompletedTask;
+    public Task SaveUploadedBookmarksAsync(
+        BookmarkFolder bookmarks,
+        CancellationToken cancellationToken
+    ) {
+        //TODO: If filepath is managed by the Store, it needs to be passed in to the FileUnloader below:
+        bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarks, uploadKey);
+        return Task.FromResult(result);
     }
 }
