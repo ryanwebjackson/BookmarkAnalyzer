@@ -17,14 +17,37 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
     public FileUploadedBookmarkStore(string filePathPrefix)
     {
         _filePathPrefix = filePathPrefix;
+        EnsureDirectoryExists(_filePathPrefix);
     }
 
     public FileUploadedBookmarkStore()
     {
-        _filePathPrefix = Path.GetTempPath();
+        var filePathPrefix = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BookmarkAnalyzer",
+            "UploadedBookmarks"
+        );
+        _filePathPrefix = filePathPrefix;
+        EnsureDirectoryExists(_filePathPrefix);
     }
 
     #endregion
+
+    private void EnsureDirectoryExists(string filePathPrefix)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+             // inherits per-user ACLs from LocalApplicationData
+            Directory.CreateDirectory(filePathPrefix);
+        }
+        else
+        {
+            Directory.CreateDirectory(
+                filePathPrefix,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
+        }
+    }
 
     public Task DeleteAsync(string uploadId, CancellationToken cancellationToken = default)
     {
@@ -33,7 +56,7 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
 
     private string GetFullFilePath(string filePathPrefix, string uploadId)
     {
-        throw new NotImplementedException();
+        return Path.Combine(filePathPrefix, $"{uploadId}.html");
     }
 
     public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
@@ -45,16 +68,23 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         string uploadId,
         CancellationToken cancellationToken = default
     ) {
-        if (!File.Exists(_filePathPrefix))
+        var fullFilePath = this.GetFullFilePath(this._filePathPrefix, uploadId);
+        if (!File.Exists(fullFilePath))
         {
-            return Task.FromResult<BookmarkFolder>(null);
+            return Task.FromResult<UploadedBookmarkData>(null);
         }
 
-        var html = File.ReadAllText(_filePathPrefix);
+        var html = File.ReadAllText(fullFilePath);
         var bookmarks = new NetscapeBookmarkFileLoader().Load(
             new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html))
         );
-        return Task.FromResult<BookmarkFolder>(bookmarks);
+        var uploadedBookmarkData = this.MapBooksmarksData(bookmarks);
+        return Task.FromResult<UploadedBookmarkData>(uploadedBookmarkData);
+    }
+
+    private UploadedBookmarkData MapBooksmarksData(BookmarkFolder bookmarks)
+    {
+        throw new NotImplementedException();
     }
 
     public Task SaveAsync(
