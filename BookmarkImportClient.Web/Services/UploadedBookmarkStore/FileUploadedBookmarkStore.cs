@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,7 +34,8 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
 
     #endregion
 
-    private void EnsureDirectoryExists(string filePathPrefix)
+    // Consider moving this out to a shared Helper class. [Refactoring note]
+    private static void EnsureDirectoryExists(string filePathPrefix)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -49,47 +51,63 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         }
     }
 
+    //TODO: Add this method signature to the interface IUploadedBookmarkStore. [Refactoring note]
     public Task DeleteAsync(string uploadId, CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        var fullFilePath = GetFullFilePath(this._filePathPrefix, uploadId);
+        if (File.Exists(fullFilePath))
+        {
+            File.Delete(fullFilePath);
+        }
+        return Task.CompletedTask;
     }
 
-    private string GetFullFilePath(string filePathPrefix, string uploadId)
+    private static string GetFullFilePath(string filePathPrefix, string uploadId)
     {
         return Path.Combine(filePathPrefix, $"{uploadId}.html");
     }
 
     public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(File.Exists(this.GetFullFilePath(this._filePathPrefix, uploadId)));
+        return Task.FromResult(File.Exists(GetFullFilePath(this._filePathPrefix, uploadId)));
     }
 
     public Task<UploadedBookmarkData> GetAsync(
         string uploadId,
         CancellationToken cancellationToken = default
     ) {
-        var fullFilePath = this.GetFullFilePath(this._filePathPrefix, uploadId);
+        var fullFilePath = GetFullFilePath(this._filePathPrefix, uploadId);
         if (!File.Exists(fullFilePath))
         {
             return Task.FromResult<UploadedBookmarkData>(null);
         }
-
-        var html = File.ReadAllText(fullFilePath);
-        var bookmarks = new NetscapeBookmarkFileLoader().Load(
-            new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html))
-        );
-        var uploadedBookmarkData = this.MapBooksmarksFolderToData(bookmarks);
+        var fileInfo = new FileInfo(fullFilePath);
+        using var stream = fileInfo.OpenRead();
+        var bookmarks = new NetscapeBookmarkFileLoader().Load(stream);
+        var uploadedBookmarkData = this.MapBooksmarksFolderToData(bookmarks, fileInfo);
         return Task.FromResult<UploadedBookmarkData>(uploadedBookmarkData);
     }
 
-    private UploadedBookmarkData MapBooksmarksFolderToData(BookmarkFolder bookmarksFolder)
-    {
-        throw new NotImplementedException();
+
+    //TODO: Move this logic into a Mapper class, because it is re-usable. [Refactoring note]
+    private UploadedBookmarkData MapBooksmarksFolderToData(
+        BookmarkFolder bookmarksFolder,
+        FileInfo fileInfo
+    ){
+        var uploadedBookmarkData = new UploadedBookmarkData
+        {
+            FileNames = fileInfo.Name,
+            FileSize = fileInfo.Length,
+            UploadedAtUtc = fileInfo.CreationTimeUtc,
+            LastWriteTimeUtc = fileInfo.LastWriteTimeUtc,
+            BookmarkFiles = new List<BookmarkFolder> { bookmarksFolder }
+        };
+        return uploadedBookmarkData;
     }
 
-    private BookmarkFolder MapBooksmarksDataToFolder(UploadedBookmarkData bookmarksData)
+    private List<BookmarkFolder> MapBooksmarksDataToFolders(UploadedBookmarkData bookmarksData)
     {
-        throw new NotImplementedException();
+        return new List<BookmarkFolder>(bookmarksData.BookmarkFiles);
     }
 
     public Task SaveAsync(
@@ -97,9 +115,18 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         UploadedBookmarkData data,
         CancellationToken cancellationToken = default
     ) {
-        var bookmarksFolder = this.MapBooksmarksDataToFolder(data);
-        bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarksFolder, uploadId);
-        return Task.FromResult(result);
+        var bookmarksFolders = this.MapBooksmarksDataToFolders(data);
+        List<bool> results = [];
+        foreach (var bookmarksFolder in bookmarksFolders)
+        {
+            bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarksFolder, uploadId);
+            results.Add(result);
+            if (!result)
+            {
+                System.Console.Error.WriteLine($"Failed to unload/write bookmarks folder {bookmarksFolder.Title} for uploadId {uploadId}");
+            }
+        }
+        return Task.FromResult(results);
     }
 
 }

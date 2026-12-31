@@ -6,12 +6,19 @@ namespace BookmarkImportClient.Web.Models
 {
     public sealed class UploadedBookmarkData
     {
+        //TODO: Verify what happens here (UploadedBookmarkData.FileNames)
+        // if multiple files are uploaded at once.
         public string FileNames { get; init; } = string.Empty;
 
         public long FileSize { get; init; }
 
         public DateTimeOffset UploadedAtUtc { get; init; }
 
+        /// <summary>
+        /// The last write/update datetime of this UploadedBookmarkData.
+        /// Can legitimately be empty/default, whose string value is: (0001-01-01 00:00:00 +00:00)
+        /// </summary>
+        public DateTimeOffset LastWriteTimeUtc { get; init; }
 
         /// <summary>
         /// It appears that we use the data structure - BookmarkFolder - here, because
