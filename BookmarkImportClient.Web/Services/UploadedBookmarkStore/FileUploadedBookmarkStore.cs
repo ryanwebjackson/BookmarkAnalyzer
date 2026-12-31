@@ -78,11 +78,16 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         var bookmarks = new NetscapeBookmarkFileLoader().Load(
             new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html))
         );
-        var uploadedBookmarkData = this.MapBooksmarksData(bookmarks);
+        var uploadedBookmarkData = this.MapBooksmarksFolderToData(bookmarks);
         return Task.FromResult<UploadedBookmarkData>(uploadedBookmarkData);
     }
 
-    private UploadedBookmarkData MapBooksmarksData(BookmarkFolder bookmarks)
+    private UploadedBookmarkData MapBooksmarksFolderToData(BookmarkFolder bookmarksFolder)
+    {
+        throw new NotImplementedException();
+    }
+
+    private BookmarkFolder MapBooksmarksDataToFolder(UploadedBookmarkData bookmarksData)
     {
         throw new NotImplementedException();
     }
@@ -92,9 +97,8 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         UploadedBookmarkData data,
         CancellationToken cancellationToken = default
     ) {
-        //TODO: If filepath is managed by the Store,
-        // it needs to be passed in to the FileUnloader below:
-        bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarks, uploadKey);
+        var bookmarksFolder = this.MapBooksmarksDataToFolder(data);
+        bool result = new NetscapeBookmarkFileUnloader().Unload(bookmarksFolder, uploadId);
         return Task.FromResult(result);
     }
 
