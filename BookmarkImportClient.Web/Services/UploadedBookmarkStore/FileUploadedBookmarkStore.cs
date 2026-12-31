@@ -54,6 +54,8 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
     //TODO: Add this method signature to the interface IUploadedBookmarkStore. [Refactoring note]
     public Task DeleteAsync(string uploadId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var fullFilePath = GetFullFilePath(this._filePathPrefix, uploadId);
         if (File.Exists(fullFilePath))
         {
@@ -69,6 +71,7 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
 
     public Task<bool> ExistsAsync(string uploadId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(File.Exists(GetFullFilePath(this._filePathPrefix, uploadId)));
     }
 
@@ -76,6 +79,7 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         string uploadId,
         CancellationToken cancellationToken = default
     ) {
+        cancellationToken.ThrowIfCancellationRequested();
         var fullFilePath = GetFullFilePath(this._filePathPrefix, uploadId);
         if (!File.Exists(fullFilePath))
         {
@@ -88,6 +92,7 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         return Task.FromResult<UploadedBookmarkData>(uploadedBookmarkData);
     }
 
+    #region Mapping Methods
 
     //TODO: Move this logic into a Mapper class, because it is re-usable. [Refactoring note]
     private UploadedBookmarkData MapBooksmarksFolderToData(
@@ -110,11 +115,14 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         return new List<BookmarkFolder>(bookmarksData.BookmarkFiles);
     }
 
+    #endregion
+
     public Task SaveAsync(
         string uploadId,
         UploadedBookmarkData data,
         CancellationToken cancellationToken = default
     ) {
+        cancellationToken.ThrowIfCancellationRequested();
         var bookmarksFolders = this.MapBooksmarksDataToFolders(data);
         List<bool> results = [];
         foreach (var bookmarksFolder in bookmarksFolders)
