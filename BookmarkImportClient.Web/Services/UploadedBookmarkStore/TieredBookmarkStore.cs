@@ -100,15 +100,41 @@ namespace BookmarkImportClient.Web.Services
             UploadedBookmarkData data,
             CancellationToken cancellationToken = default)
         {
-            if (data == null)
+            ArgumentNullException.ThrowIfNull(uploadId);
+            ArgumentNullException.ThrowIfNull(data);
+
+            //TODO: Consider calling the persistence store logic as a whole,
+            // in parallel with the cache store logic.
+            // If that is not feasible, document why not.
+            await _cache.SaveAsync(uploadId, data, cancellationToken);
+
+            //TODO: Add a feature where we can check the database connection
+            // dynamically/at runtime. Not only could we avoid catching the generic exceptions,
+            // but it will help for debugging.
+            bool didSqlError = false;
+            try
             {
-                throw new ArgumentNullException(nameof(data));
+                await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                System.Console.WriteLine("INFO: Save operation was canceled.");
+            }
+            catch (Exception ex) // Catches SqlException, NpgsqlException, etc.
+            {
+                didSqlError = true;
+                await System.Console.Error.WriteLineAsync($"ERROR: Database connection failed while saving uploadId {uploadId}: {ex}");
+
+                await _file.SaveAsync(uploadId, data, cancellationToken);
+            }
+            // We have to do this, because the SQL Server data store is a soft dependency,
+            // and upon startup, if it is not present, we have a NullSqlServerUploadedBookmarkStore
+            // which will not throw an exception, but will not save the data either.
+            if (!didSqlError)
+            {
+                await _file.SaveAsync(uploadId, data, cancellationToken);
             }
 
-            //TODO: Consider calling these both at the same time for efficiency. 
-            // The web app shouldn't care where the data is coming from. 
-            await _cache.SaveAsync(uploadId, data, cancellationToken);
-            await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
         }
 
         public async Task<bool> ExistsAsync(
