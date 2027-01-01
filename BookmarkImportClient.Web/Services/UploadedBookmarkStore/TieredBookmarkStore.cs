@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Models;
+using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 
 namespace BookmarkImportClient.Web.Services
 {
@@ -21,13 +22,16 @@ namespace BookmarkImportClient.Web.Services
     {
         private readonly CacheUploadedBookmarkStore _cache;
         private readonly SqlServerUploadedBookmarkStore _sqlServer;
+        private readonly FileUploadedBookmarkStore _file;
 
         public TieredBookmarkStore(
             CacheUploadedBookmarkStore cache,
-            SqlServerUploadedBookmarkStore sqlServer)
-        {
+            SqlServerUploadedBookmarkStore sqlServer,
+            FileUploadedBookmarkStore file
+        ) {
             _cache = cache;
             _sqlServer = sqlServer;
+            _file = file;
         }
 
         public async Task<UploadedBookmarkData> GetAsync(
