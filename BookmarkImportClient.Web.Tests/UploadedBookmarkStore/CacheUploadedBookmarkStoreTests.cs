@@ -7,10 +7,10 @@ using BookmarkImportClient.Web.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NUnit.Framework;
 
-namespace BookmarkImportClient.Web.Tests
+namespace BookmarkImportClient.Web.Tests.UploadedBookmarkStore
 {
     [TestFixture]
-    public class UploadedBookmarkStoreTests
+    public class CacheUploadedBookmarkStoreTests
     {
         private IMemoryCache _cache = null!;
         private CacheUploadedBookmarkStore _store = null!;
