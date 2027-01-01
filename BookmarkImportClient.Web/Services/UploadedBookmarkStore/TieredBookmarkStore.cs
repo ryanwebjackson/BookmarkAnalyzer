@@ -14,9 +14,6 @@ namespace BookmarkImportClient.Web.Services
     /// This class (TieredBookmarkStore) will manage them:
     /// Current design: If SQL database isn't accessible, write to the file.
     /// Both backfill the cache ASAP, so if the DB is temporary unavailable, that should be OK.
-    /// 
-    /// TODO: Update the GetAsync method to fill persistent store if cache exists
-    /// -- can use the Persist method below for this.
     /// </summary>
     public sealed class TieredBookmarkStore : IUploadedBookmarkStore
     {
@@ -40,16 +37,31 @@ namespace BookmarkImportClient.Web.Services
             var data = await _cache.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
+                // If the persistent store doesn't have data, but we have cache, perist the data:
+                var dbExists = await _sqlServer.ExistsAsync(uploadId, cancellationToken);
+                var fileExists = await _file.ExistsAsync(uploadId, cancellationToken);
+                if (!dbExists && !fileExists)
+                {
+                    this.PersistAsync(uploadId, cancellationToken);
+                }
+
                 return data;
             }
-
             data = await _sqlServer.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
                 // Backfill the cache so the next read is fast again.
                 await _cache.SaveAsync(uploadId, data, cancellationToken);
             }
-
+            else
+            {
+                data = await _file.GetAsync(uploadId, cancellationToken);
+                if (data != null)
+                {
+                    // Backfill the cache so the next read is fast again.
+                    await _cache.SaveAsync(uploadId, data, cancellationToken);
+                }
+            }
             return data;
         }
 
