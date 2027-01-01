@@ -7,7 +7,11 @@ namespace BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 public sealed class NullSqlServerUploadedBookmarkStore : ISqlServerUploadedBookmarkStore
 {
     public Task SaveAsync(string uploadId, UploadedBookmarkData data, CancellationToken ct = default)
-        => Task.CompletedTask; // or throw if you want Save to fail loudly
+    {
+        //TODO: Get a centralized logger set up. [Clean code]
+        System.Console.WriteLine($"WARNING: SQL store not configured, skipping Save for {uploadId}");
+        return Task.CompletedTask;
+    }
 
     public Task<UploadedBookmarkData> GetAsync(string uploadId, CancellationToken ct = default)
         => Task.FromResult<UploadedBookmarkData>(null);
