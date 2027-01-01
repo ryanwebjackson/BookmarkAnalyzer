@@ -9,6 +9,13 @@ namespace BookmarkImportClient.Web.Services
     /// BA-69: read-through chain. Cache first for speed, SQL Server
     /// second as the persistent fallback, so an upload survives a
     /// cache eviction or an app restart.
+    /// BA-85: FileUploadedBookmarkStore added to add as a backup persistent store.
+    /// This class (TieredBookmarkStore) will manage them:
+    /// Current design: If SQL database isn't accessible, write to the file.
+    /// Both backfill the cache ASAP, so if the DB is temporary unavailable, that should be OK.
+    /// 
+    /// TODO: Update the GetAsync method to fill persistent store if cache exists
+    /// -- can use the Persist method below for this.
     /// </summary>
     public sealed class TieredBookmarkStore : IUploadedBookmarkStore
     {
