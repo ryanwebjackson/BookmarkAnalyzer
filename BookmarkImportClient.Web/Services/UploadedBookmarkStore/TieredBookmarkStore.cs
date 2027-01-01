@@ -140,11 +140,12 @@ namespace BookmarkImportClient.Web.Services
         public async Task<bool> ExistsAsync(
             string uploadId, CancellationToken cancellationToken = default)
         {
+            //TODO: Update this logic (Exists) - it should be fine to use Task.WhenAny here.
+            // See the Get method for reference of related logic.
             if (await _cache.ExistsAsync(uploadId, cancellationToken))
             {
                 return true;
             }
-
             return await _sqlServer.ExistsAsync(uploadId, cancellationToken);
         }
 
