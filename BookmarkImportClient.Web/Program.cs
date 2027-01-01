@@ -16,6 +16,7 @@ using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
 using Sentry;
+using BookmarkImportClient.Web.Mappers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -126,6 +127,7 @@ builder.Services.AddScoped<NetscapeBookmarkFileLoader>();
 builder.Services.AddScoped<IUploadedBookmarkStore, CacheUploadedBookmarkStore>();
 builder.Services.AddScoped<BookmarkAnalysisService>();
 builder.Services.AddScoped<BookmarkValidator>();
+builder.Services.AddSingleton<IBookmarkDataMapper, BookmarkDataMapper>();
 builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
 builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
 var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "InMemory";

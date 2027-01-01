@@ -4,25 +4,32 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Mappers;
 using BookmarkImportClient.Web.Models;
-using BookmarksManager;
 
 namespace BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 
 public class FileUploadedBookmarkStore : IUploadedBookmarkStore
 {
     private readonly string _filePathPrefix;
+    private readonly IBookmarkDataMapper _bookmarkDataMapper;
 
     #region Constructors
 
-    public FileUploadedBookmarkStore(string filePathPrefix)
-    {
+    public FileUploadedBookmarkStore(
+        IBookmarkDataMapper bookmarkDataMapper,
+        string filePathPrefix
+    ) {
+        this._bookmarkDataMapper = bookmarkDataMapper
+            ?? throw new ArgumentNullException(nameof(bookmarkDataMapper));
         _filePathPrefix = filePathPrefix;
         EnsureDirectoryExists(_filePathPrefix);
     }
 
-    public FileUploadedBookmarkStore()
+    public FileUploadedBookmarkStore(IBookmarkDataMapper bookmarkDataMapper)
     {
+        this._bookmarkDataMapper = bookmarkDataMapper
+        ?? throw new ArgumentNullException(nameof(bookmarkDataMapper));
         var filePathPrefix = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "BookmarkAnalyzer",
@@ -88,34 +95,10 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         var fileInfo = new FileInfo(fullFilePath);
         using var stream = fileInfo.OpenRead();
         var bookmarks = new NetscapeBookmarkFileLoader().Load(stream);
-        var uploadedBookmarkData = this.MapBooksmarksFolderToData(bookmarks, fileInfo);
+        var uploadedBookmarkData =
+            this._bookmarkDataMapper.MapBooksmarksFolderToData(bookmarks, fileInfo);
         return Task.FromResult<UploadedBookmarkData>(uploadedBookmarkData);
     }
-
-    #region Mapping Methods
-
-    //TODO: Move this logic into a Mapper class, because it is re-usable. [Refactoring note]
-    private UploadedBookmarkData MapBooksmarksFolderToData(
-        BookmarkFolder bookmarksFolder,
-        FileInfo fileInfo
-    ){
-        var uploadedBookmarkData = new UploadedBookmarkData
-        {
-            FileNames = fileInfo.Name,
-            FileSize = fileInfo.Length,
-            UploadedAtUtc = fileInfo.CreationTimeUtc,
-            LastWriteTimeUtc = fileInfo.LastWriteTimeUtc,
-            BookmarkFiles = new List<BookmarkFolder> { bookmarksFolder }
-        };
-        return uploadedBookmarkData;
-    }
-
-    private List<BookmarkFolder> MapBooksmarksDataToFolders(UploadedBookmarkData bookmarksData)
-    {
-        return new List<BookmarkFolder>(bookmarksData.BookmarkFiles);
-    }
-
-    #endregion
 
     public Task SaveAsync(
         string uploadId,
@@ -123,7 +106,7 @@ public class FileUploadedBookmarkStore : IUploadedBookmarkStore
         CancellationToken cancellationToken = default
     ) {
         cancellationToken.ThrowIfCancellationRequested();
-        var bookmarksFolders = this.MapBooksmarksDataToFolders(data);
+        var bookmarksFolders = this._bookmarkDataMapper.MapBooksmarksDataToFolders(data);
         List<bool> results = [];
         foreach (var bookmarksFolder in bookmarksFolders)
         {
