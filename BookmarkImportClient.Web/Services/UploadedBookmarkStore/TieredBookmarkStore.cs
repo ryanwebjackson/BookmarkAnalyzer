@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookmarkImportClient.Web.Helpers;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 
@@ -31,38 +33,66 @@ namespace BookmarkImportClient.Web.Services
             _file = file;
         }
 
+        /// <summary>
+        /// Get the uploaded bookmark data for the given uploadId. If it's in the cache, return it immediately.
+        /// If not, check the SQL Server store. If it's there, return it and backfill the cache. If not, check the file store. If it's there, return it and backfill the cache. If not, return null.
+        /// If the data is in the cache but not in the SQL Server store or file store, persist it to the SQL Server store in the background
+        /// If no data is found in any store, return null.
+        /// 
+        /// Dev. note: Do not add this doc comment to a generic interface; it applies to this class only.
+        /// </summary>
         public async Task<UploadedBookmarkData> GetAsync(
             string uploadId, CancellationToken cancellationToken = default)
         {
             var data = await _cache.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
-                // If the persistent store doesn't have data, but we have cache, perist the data:
-                var dbExists = await _sqlServer.ExistsAsync(uploadId, cancellationToken);
-                var fileExists = await _file.ExistsAsync(uploadId, cancellationToken);
-                if (!dbExists && !fileExists)
-                {
-                    this.PersistAsync(uploadId, cancellationToken);
-                }
-
+                await PersistDataIfNeeded(uploadId, cancellationToken);
                 return data;
-            }
-            data = await _sqlServer.GetAsync(uploadId, cancellationToken);
-            if (data != null)
-            {
-                // Backfill the cache so the next read is fast again.
-                await _cache.SaveAsync(uploadId, data, cancellationToken);
             }
             else
             {
-                data = await _file.GetAsync(uploadId, cancellationToken);
+                data = await _sqlServer.GetAsync(uploadId, cancellationToken);
                 if (data != null)
                 {
                     // Backfill the cache so the next read is fast again.
                     await _cache.SaveAsync(uploadId, data, cancellationToken);
                 }
+                else
+                {
+                    data = await _file.GetAsync(uploadId, cancellationToken);
+                    if (data != null)
+                    {
+                        // Backfill the cache so the next read is fast again.
+                        await _cache.SaveAsync(uploadId, data, cancellationToken);
+                    }
+                    else
+                    {
+                        System.Console.WriteLine($"WARNING: No bookmark data found for uploadId {uploadId} in any store.");
+                    }
+                }
             }
             return data;
+        }
+
+        /// <summary>
+        /// If the persistent store doesn't have data, but we have cached data, persist it:
+        /// </summary>
+        private async Task PersistDataIfNeeded(
+            string uploadId, CancellationToken cancellationToken)
+        {
+            var dbExistsTask = _sqlServer.ExistsAsync(uploadId, cancellationToken);
+            var fileExistsTask = _file.ExistsAsync(uploadId, cancellationToken);
+            // IMPORTANT: We cannot use Task.WhenAny here because we need to wait
+            // for both tasks to complete to know if either store has the data.
+            var allResults = await Task.WhenAll(dbExistsTask, fileExistsTask);
+            if (allResults.All(exists => !exists))
+            {
+                // Persist the data in the background -- don't make the user wait.
+                TaskHelper.TriggerBackgroundWork(() =>
+                    this.PersistAsync(uploadId, cancellationToken)
+                );
+            }
         }
 
         public async Task SaveAsync(
