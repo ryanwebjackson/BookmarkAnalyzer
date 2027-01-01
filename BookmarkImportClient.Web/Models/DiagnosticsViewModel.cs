@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+
 namespace BookmarkImportClient.Web.Models
 {
     public class DiagnosticsViewModel
     {
-        public string BookmarkStoreProvider { get; set; }
+        public List<string> BookmarkStoreProviders { get; set; }
 
         public bool CanTestDatabase { get; set; }
 

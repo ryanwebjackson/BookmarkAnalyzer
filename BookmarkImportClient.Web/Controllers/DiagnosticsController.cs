@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
@@ -81,15 +82,17 @@ namespace BookmarkImportClient.Web.Controllers
 
         private DiagnosticsViewModel CreateViewModel()
         {
-            var provider = _configuration["BookmarkStore:Provider"] ?? "InMemory";
-            var isSqlServer = string.Equals(provider.Trim(), "SqlServer", StringComparison.OrdinalIgnoreCase);
             var hasConnectionString = !string.IsNullOrWhiteSpace(
                 _configuration.GetConnectionString("BookmarkStore"));
 
             return new DiagnosticsViewModel
             {
-                BookmarkStoreProvider = provider,
-                CanTestDatabase = isSqlServer && hasConnectionString
+                //TODO: Inject the TieredBookmarkStore,
+                // and use it to check which data providers exist.
+                BookmarkStoreProviders = hasConnectionString
+                    ? new List<string> { "SqlServer", "InMemory" }
+                    : new List<string> { "InMemory" },
+                CanTestDatabase = hasConnectionString
             };
         }
     }

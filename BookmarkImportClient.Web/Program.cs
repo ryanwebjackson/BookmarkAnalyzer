@@ -17,6 +17,7 @@ using System.IO;
 using System;
 using Sentry;
 using BookmarkImportClient.Web.Mappers;
+using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -123,40 +124,31 @@ builder.Services.AddSession(options =>
 {
     options.Cookie.IsEssential = false;
 });
-builder.Services.AddScoped<NetscapeBookmarkFileLoader>();
-builder.Services.AddScoped<IUploadedBookmarkStore, CacheUploadedBookmarkStore>();
-builder.Services.AddScoped<BookmarkAnalysisService>();
+
+// Register services for dependency injection:
+builder.Services.AddSingleton<NetscapeBookmarkFileLoader>();
+// TieredBookmarkStore singleton? Yes, if its dependencies are singletons.
+builder.Services.AddSingleton<IUploadedBookmarkStore>(
+    services => services.GetRequiredService<TieredBookmarkStore>());
+builder.Services.AddSingleton<ICacheUploadedBookmarkStore, CacheUploadedBookmarkStore>();
+// SQL Server is a soft dependency -- The web app should be able to start and run without it.
+var connectionString = builder.Configuration["ConnectionStrings:BookmarkStore"];
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddSingleton(new SqlServerUploadedBookmarkStore(connectionString));
+    builder.Services.AddSingleton<ISqlServerUploadedBookmarkStore>(sp =>
+        sp.GetRequiredService<SqlServerUploadedBookmarkStore>());
+}
+else
+{
+    builder.Logging.AddConsole();
+    Console.WriteLine("WARNING: ConnectionStrings:BookmarkStore not configured. SQL tier disabled, using File only.");
+    builder.Services.AddSingleton<ISqlServerUploadedBookmarkStore, NullSqlServerUploadedBookmarkStore>();
+}
+builder.Services.AddSingleton<IFileUploadedBookmarkStore, FileUploadedBookmarkStore>();
 builder.Services.AddScoped<BookmarkValidator>();
 builder.Services.AddSingleton<IBookmarkDataMapper, BookmarkDataMapper>();
-builder.Services.AddSingleton<BookmarkDataProcessor.NetscapeBookmarkFileLoader>();
-builder.Services.AddSingleton<BookmarkDataProcessor.BookmarkAnalysisService>();
-var bookmarkStoreProvider = builder.Configuration["BookmarkStore:Provider"] ?? "InMemory";
-switch (bookmarkStoreProvider.Trim().ToLowerInvariant())
-{
-    case "inmemory":
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>();
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
-            services => services.GetRequiredService<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>());
-        break;
-    case "sqlserver":
-        var connectionString = builder.Configuration["ConnectionStrings:BookmarkStore"];
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new System.InvalidOperationException(
-                "BookmarkStore:Provider is SqlServer, but ConnectionStrings:BookmarkStore is not configured.");
-        }
-
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.CacheUploadedBookmarkStore>();
-        builder.Services.AddSingleton(
-            new BookmarkImportClient.Web.Services.SqlServerUploadedBookmarkStore(connectionString));
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.TieredBookmarkStore>();
-        builder.Services.AddSingleton<BookmarkImportClient.Web.Services.IUploadedBookmarkStore>(
-            services => services.GetRequiredService<BookmarkImportClient.Web.Services.TieredBookmarkStore>());
-        break;
-    default:
-        throw new System.InvalidOperationException(
-            $"Unsupported BookmarkStore:Provider '{bookmarkStoreProvider}'. Use InMemory or SqlServer.");
-}
+builder.Services.AddSingleton<BookmarkAnalysisService>();
 
 builder.UseSentry(o =>
 {

@@ -12,7 +12,7 @@ The vision is to use bookmarks more effectively, and glean insights from my own 
 
 ## Bookmark upload storage
 
-The web app uses the in-memory upload store by default. To store uploads in SQL Server, set `BookmarkStore:Provider` to `SqlServer` and configure the `ConnectionStrings:BookmarkStore` connection string outside source control. For example, with ASP.NET Core environment variables:
+For SQL Server database persistent storage, set the ASP.NET Core environment variables:
 
 ```text
 BookmarkStore__Provider=SqlServer

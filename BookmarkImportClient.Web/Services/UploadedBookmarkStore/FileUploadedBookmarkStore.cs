@@ -9,7 +9,9 @@ using BookmarkImportClient.Web.Models;
 
 namespace BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 
-public class FileUploadedBookmarkStore : IUploadedBookmarkStore
+public interface IFileUploadedBookmarkStore : IUploadedBookmarkStore {}
+
+public class FileUploadedBookmarkStore : IFileUploadedBookmarkStore
 {
     private readonly string _filePathPrefix;
     private readonly IBookmarkDataMapper _bookmarkDataMapper;
