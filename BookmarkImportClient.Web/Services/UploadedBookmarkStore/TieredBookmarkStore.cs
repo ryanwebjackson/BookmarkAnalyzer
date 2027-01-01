@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Helpers;
@@ -123,7 +124,12 @@ namespace BookmarkImportClient.Web.Services
             catch (Exception ex) // Catches SqlException, NpgsqlException, etc.
             {
                 didSqlError = true;
-                await System.Console.Error.WriteLineAsync($"ERROR: Database connection failed while saving uploadId {uploadId}: {ex}");
+                #pragma warning disable S6966 // Awaitable method should be used
+                // Disabling SonarQube warning because Google Gemini says:
+                // this warning specifically for System.Console is invalid
+                // - it creates unnecessary overhead and runs synchronously under the hood.
+                System.Console.Error.WriteLine($"ERROR: Database connection failed while saving uploadId {uploadId}: {ex}");
+                #pragma warning restore S6966
 
                 await _file.SaveAsync(uploadId, data, cancellationToken);
             }
