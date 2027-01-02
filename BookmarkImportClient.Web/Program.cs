@@ -11,15 +11,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BookmarkDataProcessor;
+using BookmarkImportClient.Web.Mappers;
+using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 using BookmarkImportClient.Web.Services;
 using BookmarkImportClient.Web.Data;
 using System.IO;
 using System;
 using Sentry;
-using BookmarkImportClient.Web.Mappers;
-using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Configure Serilog from appsettings.json
+builder.Host.UseSerilog((context, configuration) =>
+    configuration.ReadFrom.Configuration(context.Configuration));
 
 builder.Services.Configure<CookiePolicyOptions>(options =>
 {
