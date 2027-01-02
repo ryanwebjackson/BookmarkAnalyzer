@@ -24,6 +24,8 @@ namespace BookmarkImportClient.Web.Services
         private readonly SqlServerUploadedBookmarkStore _sqlServer;
         private readonly FileUploadedBookmarkStore _file;
 
+        //TODO: Update this class constructor to take interfaces and not concrete classes.
+        // This isn't just good practice; current DI setup requires this.
         public TieredBookmarkStore(
             CacheUploadedBookmarkStore cache,
             SqlServerUploadedBookmarkStore sqlServer,
@@ -32,6 +34,7 @@ namespace BookmarkImportClient.Web.Services
             _cache = cache;
             _sqlServer = sqlServer;
             _file = file;
+            //TODO: Pass in ILogger<TieredBookmarkStore> to this class, and use it instead of Console.WriteLine.
         }
 
         /// <summary>
