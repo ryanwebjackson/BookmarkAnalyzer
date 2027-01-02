@@ -10,6 +10,7 @@ namespace BookmarkImportClient.Web.Models
 
         public bool? ConnectionSucceeded { get; set; }
 
+        //TODO: Consider making a List/Enumerable, or introducing a class/object here.
         public string Message { get; set; }
     }
 }

@@ -46,6 +46,7 @@ namespace BookmarkImportClient.Web.Controllers
 
             try
             {
+                //TODO: Pull this code out into a shared helper class. [Refactoring]
                 using var connection = new SqlConnection(
                     _configuration.GetConnectionString("BookmarkStore"));
                 await connection.OpenAsync(cancellationToken);
