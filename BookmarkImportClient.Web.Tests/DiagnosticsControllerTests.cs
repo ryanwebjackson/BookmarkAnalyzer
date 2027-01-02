@@ -18,7 +18,6 @@ namespace BookmarkImportClient.Web.Tests
         {
             var controller = CreateController(new Dictionary<string, string>
             {
-                ["BookmarkStore:Provider"] = "InMemory"
             });
 
             var result = controller.Index() as ViewResult;
@@ -26,7 +25,7 @@ namespace BookmarkImportClient.Web.Tests
             Assert.That(result, Is.Not.Null);
             var model = result.Model as DiagnosticsViewModel;
             Assert.That(model.CanTestDatabase, Is.False);
-            Assert.That(model.BookmarkStoreProvider, Is.EqualTo("InMemory"));
+            Assert.That(model.BookmarkStoreProviders, Is.EqualTo(new List<string> { "InMemory" }));
         }
 
         [Test]
@@ -34,7 +33,6 @@ namespace BookmarkImportClient.Web.Tests
         {
             var controller = CreateController(new Dictionary<string, string>
             {
-                ["BookmarkStore:Provider"] = "InMemory"
             });
 
             var result = await controller.TestDatabaseConnection(CancellationToken.None) as ViewResult;
@@ -53,5 +51,6 @@ namespace BookmarkImportClient.Web.Tests
                 .Build();
             return new DiagnosticsController(configuration, NullLogger<DiagnosticsController>.Instance);
         }
+
     }
 }

@@ -241,29 +241,21 @@ namespace BookmarkImportClient.Web.Tests
             return (controller, store, cache);
         }
 
-        // Negative case: an entry exists for the user key but holds no data.
-        // This should not happen, but if it does, it should be treated like
-        // no upload at all rather than crashing.
-        // Disabled for the same reason as the test above.
-        //
-        // CONFLICT: SaveAsync_NullData_Throws is enabled, but this test calls
-        // SaveAsync(..., null) to set up its state. Once the null guard is
-        // added to CacheUploadedBookmarkStore.SaveAsync, that setup will throw
-        // when this test is re-enabled. At that point, either write null
-        // directly into the cache to simulate the corrupt entry, or drop this
-        // test as impossible by construction.
+        /// <summary>
+        /// Negative case: an entry failed, because the data sent was null/empty.
+        /// Then, a Get request for the UploadFiles data, with the same UploadId was made.
+        /// </summary>
+        [Category("Negative")]
         [Test]
-        [Ignore("BA-69: persistent store fallback not implemented yet. " +
-                "Re-enable once persistent store is implemented.")]
-        public async Task Get_UploadEntryExistsButDataIsNull_RedirectsToHome()
+        public async Task Get_UploadEntryDataIsNull_RedirectsToHome()
         {
             var (controller, store, cache) = CreateGetController();
             using (cache)
             {
-                await store.SaveAsync(TestUserHelper.TestUserId, null);
-
+                await Assert.ThrowsAsync<ArgumentNullException>(async () => {
+                    await store.SaveAsync(TestUserHelper.TestUserId, null);
+                });
                 var result = await controller.Get();
-
                 Assert.That(result, Is.TypeOf<RedirectToActionResult>());
                 Assert.That(((RedirectToActionResult)result).ControllerName, Is.EqualTo("Home"));
                 Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));

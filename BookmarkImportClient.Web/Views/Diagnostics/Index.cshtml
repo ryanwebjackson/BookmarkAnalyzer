@@ -4,7 +4,13 @@
 }
 
 <h1>Diagnostics</h1>
-<p>Bookmark store provider: <strong>@Model.BookmarkStoreProvider</strong></p>
+<p><strong>Bookmark store providers: </strong></p>
+<ul>
+    @foreach (var provider in Model.BookmarkStoreProviders)
+    {
+        <li>@provider</li>
+    }
+</ul>
 
 @if (!Model.CanTestDatabase && !Model.ConnectionSucceeded.HasValue)
 {
@@ -21,8 +27,8 @@
 
 @if (Model.ConnectionSucceeded.HasValue)
 {
-    <div class="alert @(Model.ConnectionSucceeded.Value ? "alert-success" : "alert-danger")"
-         role="status" id="database-connection-result">
+    <output class="alert @(Model.ConnectionSucceeded.Value ? "alert-success" : "alert-danger")"
+        id="database-connection-result">
         @Model.Message
-    </div>
+    </output>
 }

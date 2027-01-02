@@ -7,7 +7,9 @@ using Microsoft.Extensions.Caching.Memory;
 namespace BookmarkImportClient.Web.Services
 {
 
-    public sealed class CacheUploadedBookmarkStore : IUploadedBookmarkStore
+    public interface ICacheUploadedBookmarkStore : IUploadedBookmarkStore {}
+
+    public sealed class CacheUploadedBookmarkStore : ICacheUploadedBookmarkStore
     {
         private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(30);
         private readonly IMemoryCache _cache;

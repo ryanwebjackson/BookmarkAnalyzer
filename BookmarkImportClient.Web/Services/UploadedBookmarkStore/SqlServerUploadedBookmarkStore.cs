@@ -13,7 +13,10 @@ using Microsoft.Data.SqlClient;
 
 namespace BookmarkImportClient.Web.Services
 {
-    public sealed class SqlServerUploadedBookmarkStore : IUploadedBookmarkStore
+
+    public interface ISqlServerUploadedBookmarkStore : IUploadedBookmarkStore {}
+
+    public sealed class SqlServerUploadedBookmarkStore : ISqlServerUploadedBookmarkStore
     {
         private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(30);
         private readonly string _connectionString;
