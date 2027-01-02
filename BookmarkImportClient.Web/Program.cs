@@ -146,6 +146,8 @@ if (!string.IsNullOrWhiteSpace(connectionString))
 }
 else
 {
+    // Purposefully leaving Console.WriteLine here, because ILogger
+    // isn't registered by the DI container yet at this point in the code.
     builder.Logging.AddConsole();
     Console.WriteLine("WARNING: ConnectionStrings:BookmarkStore not configured. SQL tier disabled, using File only.");
     builder.Services.AddSingleton<ISqlServerUploadedBookmarkStore, NullSqlServerUploadedBookmarkStore>();
