@@ -11,6 +11,8 @@ namespace BookmarkDataProcessor
         {
             Console.WriteLine("Start DataProcessor Main");
 
+            //TODO: If this is a temporary test harness,
+            // either remove the class or the code below only.
             using var inputStream = new System.IO.FileStream(path, System.IO.FileMode.Open);
             var readerResult = new NetscapeBookmarkFileLoader().Load(inputStream);
             int recordsLoaded = readerResult.Count;
