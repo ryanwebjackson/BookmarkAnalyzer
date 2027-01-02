@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using BookmarkImportClient.Web.Mappers;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
 using BookmarksManager;
@@ -13,6 +14,7 @@ namespace BookmarkImportClient.Web.Tests.UploadedBookmarkStore;
 [TestFixture]
 public class FileUploadedBookmarkStoreTests
 {
+    private BookmarkDataMapper _bookmarkDataMapper;
     private string _tempDir = null;
     private FileUploadedBookmarkStore _store = null;
 
@@ -37,8 +39,9 @@ public class FileUploadedBookmarkStoreTests
     [SetUp]
     public void SetUp()
     {
+        _bookmarkDataMapper = new BookmarkDataMapper();
         _tempDir = Path.Combine(Path.GetTempPath(), $"BookmarkStoreTests_{Guid.NewGuid():N}");
-        _store = new FileUploadedBookmarkStore(_tempDir);
+        _store = new FileUploadedBookmarkStore(_bookmarkDataMapper, _tempDir);
     }
 
     [TearDown]
@@ -68,7 +71,7 @@ public class FileUploadedBookmarkStoreTests
         try
         {
             // Act
-            _ = new FileUploadedBookmarkStore(dir);
+            _ = new FileUploadedBookmarkStore(_bookmarkDataMapper, dir);
 
             // Assert
             Assert.That(Directory.Exists(dir), Is.True);
@@ -85,7 +88,7 @@ public class FileUploadedBookmarkStoreTests
     public void Constructor_WithPrefix_DoesNotThrow_WhenDirectoryAlreadyExists()
     {
         // Act / Assert - SetUp already created _tempDir
-        Assert.DoesNotThrow(() => new FileUploadedBookmarkStore(_tempDir));
+        Assert.DoesNotThrow(() => new FileUploadedBookmarkStore(_bookmarkDataMapper, _tempDir));
     }
 
     #endregion
