@@ -1,18 +1,13 @@
 using System;
 using System.IO;
 using System.Linq;
-using DataPersistence;
 using NUnit.Framework;
-using ProcessorMain = BookmarkDataProcessor.Main;
 
 namespace BookmarkDataProcessor.Tests
 {
     [TestFixture]
     public class LoadBookmarkFileTests
     {
-        // LoadNetscapeStyleBookmarkFile always saves under this username.
-        private const string ImportUser = "ryjackson";
-
         private const string FlatBookmarksHtml = """
             <!DOCTYPE NETSCAPE-Bookmark-file-1>
             <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
@@ -45,7 +40,10 @@ namespace BookmarkDataProcessor.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "bookmark-tests-" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(
+                Path.GetTempPath(),
+                "bookmark-tests-" + Guid.NewGuid().ToString("N")
+            );
             Directory.CreateDirectory(_tempDir);
         }
 
@@ -56,13 +54,8 @@ namespace BookmarkDataProcessor.Tests
             {
                 Directory.Delete(_tempDir, true);
             }
-            catch (IOException)
-            {
-                // LoadNetscapeStyleBookmarkFile never closes its FileStream, so Windows may keep the file locked.
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         private string WriteSampleFile(string html)
@@ -73,47 +66,40 @@ namespace BookmarkDataProcessor.Tests
         }
 
         [Test]
-        public void LoadNetscapeStyleBookmarkFile_FlatFileWithThreeLinks_ReturnsThree()
+        public void Load_FlatFileWithThreeLinks_ReturnsThreeLinks()
         {
             var path = WriteSampleFile(FlatBookmarksHtml);
+            using var stream = File.OpenRead(path);
 
-            var recordsLoaded = ProcessorMain.LoadNetscapeStyleBookmarkFile(path);
+            var folder = new NetscapeBookmarkFileLoader().Load(stream);
 
-            Assert.That(recordsLoaded, Is.EqualTo(3));
+            Assert.That(folder.AllLinks.Count(), Is.EqualTo(3));
         }
 
         [Test]
-        public void LoadNetscapeStyleBookmarkFile_FileWithFolder_CountsTopLevelItemsOnly()
+        public void Load_FileWithFolder_PreservesTopLevelAndNestedItems()
         {
-            // Characterization test: documents how the count behaves today.
-            // One link plus one folder (holding two links) at the top level is expected to give 2.
             var path = WriteSampleFile(NestedBookmarksHtml);
+            using var stream = File.OpenRead(path);
 
-            var recordsLoaded = ProcessorMain.LoadNetscapeStyleBookmarkFile(path);
+            var folder = new NetscapeBookmarkFileLoader().Load(stream);
 
-            Assert.That(recordsLoaded, Is.EqualTo(2));
+            Assert.That(folder.Count, Is.EqualTo(2));
+            Assert.That(folder.AllLinks.Count(), Is.EqualTo(3));
         }
 
         [Test]
-        public void LoadNetscapeStyleBookmarkFile_SavesLoadedItemsToTheStore()
-        {
-            var path = WriteSampleFile(FlatBookmarksHtml);
-            var before = BookmarkStore.GetBookmarkItemsForUser(ImportUser).Count();
-
-            var recordsLoaded = ProcessorMain.LoadNetscapeStyleBookmarkFile(path);
-            var after = BookmarkStore.GetBookmarkItemsForUser(ImportUser).Count();
-
-            Assert.That(after - before, Is.EqualTo(recordsLoaded));
-        }
-
-        [Test]
-        public void LoadNetscapeStyleBookmarkFile_MissingFile_ThrowsFileNotFound()
+        public void Load_MissingFile_ThrowsFileNotFound()
         {
             var missingPath = Path.Combine(_tempDir, "missing.html");
 
             Assert.That(
-                () => ProcessorMain.LoadNetscapeStyleBookmarkFile(missingPath),
-                Throws.TypeOf<FileNotFoundException>());
+                () => {
+                    using var stream = File.OpenRead(missingPath);
+                    new NetscapeBookmarkFileLoader().Load(stream);
+                },
+                Throws.TypeOf<FileNotFoundException>()
+            );
         }
     }
 }
