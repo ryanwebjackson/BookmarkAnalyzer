@@ -1,11 +1,12 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 
 namespace BookmarkImportClient.Web.Helpers;
 
 public static class TaskHelper
 {
-    public static void TriggerBackgroundWork(Func<Task> work)
+    public static void TriggerBackgroundWork(Func<Task> work, ILogger logger)
     {
         _ = Task.Run(async () =>
         {
@@ -15,7 +16,7 @@ public static class TaskHelper
             }
             catch (Exception ex)
             {
-                System.Console.Error.WriteLine($"Background task failed: {ex}");
+                logger.LogError(ex, "Background task failed.");
             }
         });
     }

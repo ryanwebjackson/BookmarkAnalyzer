@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using BookmarkImportClient.Web.Helpers;
 using BookmarkImportClient.Web.Models;
 using BookmarkImportClient.Web.Services.UploadedBookmarkStore;
+using Microsoft.Extensions.Logging;
 
 namespace BookmarkImportClient.Web.Services
 {
@@ -23,18 +23,20 @@ namespace BookmarkImportClient.Web.Services
         private readonly CacheUploadedBookmarkStore _cache;
         private readonly SqlServerUploadedBookmarkStore _sqlServer;
         private readonly FileUploadedBookmarkStore _file;
+        private readonly ILogger<TieredBookmarkStore> _logger;
 
         //TODO: Update this class constructor to take interfaces and not concrete classes.
         // This isn't just good practice; current DI setup requires this.
         public TieredBookmarkStore(
             CacheUploadedBookmarkStore cache,
             SqlServerUploadedBookmarkStore sqlServer,
-            FileUploadedBookmarkStore file
+            FileUploadedBookmarkStore file,
+            ILogger<TieredBookmarkStore> logger
         ) {
             _cache = cache;
             _sqlServer = sqlServer;
             _file = file;
-            //TODO: Pass in ILogger<TieredBookmarkStore> to this class, and use it instead of Console.WriteLine.
+            _logger = logger;
         }
 
         /// <summary>
@@ -48,6 +50,7 @@ namespace BookmarkImportClient.Web.Services
         public async Task<UploadedBookmarkData> GetAsync(
             string uploadId, CancellationToken cancellationToken = default)
         {
+            const string msgBackfill = "Backfilling cache. ";
             var data = await _cache.GetAsync(uploadId, cancellationToken);
             if (data != null)
             {
@@ -59,7 +62,7 @@ namespace BookmarkImportClient.Web.Services
                 data = await _sqlServer.GetAsync(uploadId, cancellationToken);
                 if (data != null)
                 {
-                    // Backfill the cache so the next read is fast again.
+                    _logger.LogInformation(msgBackfill);
                     await _cache.SaveAsync(uploadId, data, cancellationToken);
                 }
                 else
@@ -67,12 +70,15 @@ namespace BookmarkImportClient.Web.Services
                     data = await _file.GetAsync(uploadId, cancellationToken);
                     if (data != null)
                     {
-                        // Backfill the cache so the next read is fast again.
+                        _logger.LogInformation(msgBackfill);
                         await _cache.SaveAsync(uploadId, data, cancellationToken);
                     }
                     else
                     {
-                        System.Console.WriteLine($"WARNING: No bookmark data found for uploadId {uploadId} in any store.");
+                        _logger.LogWarning(
+                            "No bookmark data found for uploadId {UploadId} in any store.",
+                            uploadId
+                        );
                     }
                 }
             }
@@ -89,8 +95,13 @@ namespace BookmarkImportClient.Web.Services
             if (isPersistNeeded)
             {
                 // Persist the data in the background -- don't make the user wait.
-                TaskHelper.TriggerBackgroundWork(() =>
-                    this.PersistAsync(uploadId, cancellationToken)
+                _logger.LogDebug(
+                    "Persisting cached bookmark data for uploadId {UploadId} to persistent store in the background.",
+                    uploadId
+                );
+                TaskHelper.TriggerBackgroundWork(
+                    () => this.PersistAsync(uploadId, cancellationToken)
+                    , _logger
                 );
             }
         }
@@ -132,25 +143,21 @@ namespace BookmarkImportClient.Web.Services
             //TODO: Add a feature where we can check the database connection
             // dynamically/at runtime. Not only could we avoid catching the generic exceptions,
             // but it will help for debugging.
+            //
+            // Note: This logic already exists in the Controllers - pull it out to a shared method.
             bool didSqlError = false;
             try
             {
                 await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException ocEx) when (cancellationToken.IsCancellationRequested)
             {
-                System.Console.WriteLine("INFO: Save operation was canceled.");
+                _logger.LogError(ocEx, "Save operation was canceled. uploadId {UploadId} ", uploadId);
             }
             catch (Exception ex) // Catches SqlException, NpgsqlException, etc.
             {
                 didSqlError = true;
-#pragma warning disable S6966 // Awaitable method should be used
-                // Disabling SonarQube warning because Google Gemini says:
-                // this warning specifically for System.Console is invalid
-                // - it creates unnecessary overhead and runs synchronously under the hood.
-                System.Console.Error.WriteLine($"ERROR: Database connection failed while saving uploadId {uploadId}: {ex}");
-#pragma warning restore S6966
-
+                _logger.LogError(ex, "Database connection failed while saving uploadId {UploadId}.", uploadId);
                 await _file.SaveAsync(uploadId, data, cancellationToken);
             }
             // We have to do this, because the SQL Server data store is a soft dependency,
