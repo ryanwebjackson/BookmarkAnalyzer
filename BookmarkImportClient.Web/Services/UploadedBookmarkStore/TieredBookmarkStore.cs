@@ -82,12 +82,8 @@ namespace BookmarkImportClient.Web.Services
         private async Task PersistDataIfNeeded(
             string uploadId, CancellationToken cancellationToken)
         {
-            var dbExistsTask = _sqlServer.ExistsAsync(uploadId, cancellationToken);
-            var fileExistsTask = _file.ExistsAsync(uploadId, cancellationToken);
-            // IMPORTANT: We cannot use Task.WhenAny here because we need to wait
-            // for both tasks to complete to know if either store has the data.
-            var allResults = await Task.WhenAll(dbExistsTask, fileExistsTask);
-            if (allResults.All(exists => !exists))
+            bool isPersistNeeded = await IsPersistNeeded(uploadId, cancellationToken);
+            if (isPersistNeeded)
             {
                 // Persist the data in the background -- don't make the user wait.
                 TaskHelper.TriggerBackgroundWork(() =>
@@ -96,6 +92,20 @@ namespace BookmarkImportClient.Web.Services
             }
         }
 
+        private async Task<bool> IsPersistNeeded(
+            string uploadId, CancellationToken cancellationToken)
+        {
+            var dbExistsTask = _sqlServer.ExistsAsync(uploadId, cancellationToken);
+            var fileExistsTask = _file.ExistsAsync(uploadId, cancellationToken);
+            // IMPORTANT: We cannot use Task.WhenAny here because we need to wait
+            // for both tasks to complete to know if either store has the data.
+            var allResults = await Task.WhenAll(dbExistsTask, fileExistsTask);
+            var isPersistNeeded = allResults.All(exists => !exists);
+            return isPersistNeeded;
+        }
+
+        // [Refactoring note] Consider updating the interface for SaveAsync,
+        // to return a boolean indicating whether the data was successfully saved or not.
         public async Task SaveAsync(
             string uploadId,
             UploadedBookmarkData data,
@@ -109,6 +119,13 @@ namespace BookmarkImportClient.Web.Services
             // If that is not feasible, document why not.
             await _cache.SaveAsync(uploadId, data, cancellationToken);
 
+            await SaveToPersistentStore(uploadId, data, cancellationToken);
+
+        }
+
+        private async Task SaveToPersistentStore(
+            string uploadId, UploadedBookmarkData data, CancellationToken cancellationToken)
+        {
             //TODO: Add a feature where we can check the database connection
             // dynamically/at runtime. Not only could we avoid catching the generic exceptions,
             // but it will help for debugging.
@@ -124,23 +141,29 @@ namespace BookmarkImportClient.Web.Services
             catch (Exception ex) // Catches SqlException, NpgsqlException, etc.
             {
                 didSqlError = true;
-                #pragma warning disable S6966 // Awaitable method should be used
+#pragma warning disable S6966 // Awaitable method should be used
                 // Disabling SonarQube warning because Google Gemini says:
                 // this warning specifically for System.Console is invalid
                 // - it creates unnecessary overhead and runs synchronously under the hood.
                 System.Console.Error.WriteLine($"ERROR: Database connection failed while saving uploadId {uploadId}: {ex}");
-                #pragma warning restore S6966
+#pragma warning restore S6966
 
                 await _file.SaveAsync(uploadId, data, cancellationToken);
             }
             // We have to do this, because the SQL Server data store is a soft dependency,
             // and upon startup, if it is not present, we have a NullSqlServerUploadedBookmarkStore
             // which will not throw an exception, but will not save the data either.
+            //
+            // If !didSqlError, but we have the real SQL Server available,
+            // then we are writing to both SQL Server and the file store.
+            // That wasn't my intention, but we currently don't have an idiomatic way
+            // to check if the SQL Server is real or not.
+            // We could check the class, if it is NullSqlServerUploadedBookmarkStore,
+            // then we know it's not real.
             if (!didSqlError)
             {
                 await _file.SaveAsync(uploadId, data, cancellationToken);
             }
-
         }
 
         public async Task<bool> ExistsAsync(
@@ -157,27 +180,30 @@ namespace BookmarkImportClient.Web.Services
         }
 
         /// <summary>
-        /// Retry: copy whatever is in the cache for this upload
+        /// Copy whatever is in the cache for this upload
         /// into SQL Server. Returns false if there is nothing cached to
         /// persist, for example because it already expired.
         /// </summary>
+        /// <param name="uploadId"></param>
+        /// <param name="cancellationToken"></param>
+        /// <returns>True if data is in the persistence layer, false otherwise.</returns>
         public async Task<bool> PersistAsync(
             string uploadId, CancellationToken cancellationToken = default)
         {
-            // Already persisted, nothing to do. This also covers the case
-            // where the cache entry has expired but SQL already has it.
-            if (await _sqlServer.ExistsAsync(uploadId, cancellationToken))
+            // Already persisted, nothing to do.
+            if (!await IsPersistNeeded(uploadId, cancellationToken))
             {
                 return true;
             }
 
+            // Get the data from the cache:
             var data = await _cache.GetAsync(uploadId, cancellationToken);
             if (data == null)
             {
                 return false;
             }
 
-            await _sqlServer.SaveAsync(uploadId, data, cancellationToken);
+            await SaveToPersistentStore(uploadId, data, cancellationToken);
             return true;
         }
         
